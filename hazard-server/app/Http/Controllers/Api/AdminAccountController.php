@@ -47,7 +47,7 @@ class AdminAccountController extends Controller
             DB::table('admin_account_actions')->insert(['actor_id' => $request->user()->id, 'target_id' => $user->id, 'action' => 'created', 'created_at' => now()]);
         });
 
-        return response()->json(['message' => 'Administrator created. Complete MFA enrollment within 15 minutes, then verify email and accept the policies.'], 201);
+        return response()->json(['message' => 'Administrator created. Complete MFA enrollment within 15 minutes, then accept the current policies.'], 201);
     }
 
     public function enrollment(Request $request, int $administrator)

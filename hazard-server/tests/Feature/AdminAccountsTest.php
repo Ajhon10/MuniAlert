@@ -27,7 +27,7 @@ class AdminAccountsTest extends TestCase
         $this->postJson('/api/admin/accounts', [])->assertStatus(428);
     }
 
-    public function test_new_admin_requires_mfa_email_and_policies_but_no_id_and_cannot_take_over_an_account(): void
+    public function test_new_admin_requires_mfa_and_policies_but_no_id_and_cannot_take_over_an_account(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $this->authenticateUser($admin);
@@ -61,14 +61,16 @@ class AdminAccountsTest extends TestCase
         $this->assertNotNull(User::find($admin->id));
     }
 
-    public function test_unverified_email_or_current_policy_still_blocks_admin_access_without_an_id_requirement(): void
+    public function test_admin_requires_current_policy_and_can_access_administration_without_verified_email_or_id(): void
     {
-        $admin = User::factory()->create(['role' => 'admin', 'local_email_verified_at' => now()]);
+        $admin = User::factory()->create(['role' => 'admin', 'local_email_verified_at' => null]);
         $this->authenticateUser($admin, false);
         $this->getJson('/api/admin/accounts')->assertForbidden()->assertJsonPath('account_verification_required', true);
         app(AccountOnboarding::class)->accept($admin);
         $this->getJson('/api/admin/accounts')->assertOk();
+        $this->getJson('/api/account/verification')->assertJsonPath('email_verified', false)->assertJsonPath('can_administer', true)->assertJsonPath('can_report', false);
         $this->getJson('/api/auth/me')->assertJsonPath('identity_verified', false)->assertJsonPath('account_ready', true);
+        $this->assertNull($admin->fresh()->local_email_verified_at);
         $this->assertDatabaseCount('identity_verifications', 0);
     }
 }

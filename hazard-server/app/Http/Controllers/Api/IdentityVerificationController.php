@@ -37,7 +37,9 @@ class IdentityVerificationController extends Controller
         abort_unless(in_array($request->user()->role, ['citizen', 'admin'], true), 403);
         abort_unless($onboarding->configured(), 503, 'Identity verification is waiting for the operator’s privacy contact configuration.');
         $state = $onboarding->state($request->user());
-        abort_unless($state['email_verified'] && $state['policies_accepted'], 403, 'Verify your email and accept the current policies before uploading an ID.');
+        abort_unless($state['account_ready'], 403, $request->user()->role === 'admin'
+            ? 'Accept the current policies before uploading an ID.'
+            : 'Verify your email and accept the current policies before uploading an ID.');
         $data = $request->validate(['document_type' => ['required', Rule::in(array_keys(AccountOnboarding::DOCUMENTS))],
             'consent' => 'required|accepted', 'version' => ['required', Rule::in([config('onboarding.policy_version')])],
             'image' => 'required|file|mimes:jpeg,png,webp|max:1024|dimensions:max_width=1920,max_height=1920']);
@@ -50,9 +52,9 @@ class IdentityVerificationController extends Controller
         $disk = Storage::disk('identity');
         abort_unless($disk->put($path, Crypt::encryptString($bytes), 'private'), 503, 'Identity storage is unavailable.');
         try {
-            DB::transaction(function () use ($request, $data, $path) {
+            DB::transaction(function () use ($request, $data, $path, $onboarding) {
                 $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
-                abort_unless($user->local_email_verified_at && app(AccountOnboarding::class)->state($user)['policies_accepted'], 403);
+                abort_unless($onboarding->state($user)['account_ready'], 403);
                 $previous = DB::table('identity_verifications')->where('user_id', $user->id)->lockForUpdate()->first();
                 abort_if($previous && in_array($previous->status, ['pending', 'approved']) && $previous->applicant_name === $user->name, 409, 'An identity submission is already pending or approved. Withdraw it before replacing it.');
                 if ($previous?->path) {

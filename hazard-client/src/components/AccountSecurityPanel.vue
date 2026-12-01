@@ -32,6 +32,7 @@ async function emailUpdates(event: Event) {
       <h3>Saved recovery codes</h3><p>{{ state.recovery_codes_remaining }} unused recovery codes remaining. Save codes before you lose access: each can reset a forgotten password, and also replace an authenticator code when 2FA is enabled.</p>
       <button v-if="user.has_password !== false || state.mfa_enabled" class="button secondary" :disabled="busy" @click="regenerate">{{ state.recovery_codes_remaining ? 'Replace recovery codes' : 'Create recovery codes' }}</button>
       <h3>Email verification & recovery</h3><p>Your account email is {{ state.email_verified ? 'verified' : 'not verified' }}.</p>
+      <p v-if="user.role === 'admin' && !state.email_verified" class="field-help">Email verification is optional for administrator access. It enables password recovery by email when mail is available.</p>
       <button v-if="!state.email_verified && state.recovery_available && state.email_eligible" class="button secondary" :disabled="busy" @click="verifyEmail">Verify account email</button>
       <p v-if="!state.email_eligible" class="field-help">This is a sample address. Set a deliverable account email in My profile to receive verification and report emails.</p>
       <p v-if="!state.recovery_available" class="field-help">Email delivery is waiting for the municipality's mail configuration. Contact municipal support for account recovery.</p>

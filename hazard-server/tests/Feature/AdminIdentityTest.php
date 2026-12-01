@@ -22,7 +22,7 @@ class AdminIdentityTest extends TestCase
 
     private function pendingAdmin(): array
     {
-        $user = User::factory()->create(['role' => 'admin', 'local_email_verified_at' => now()]);
+        $user = User::factory()->create(['role' => 'admin', 'local_email_verified_at' => null]);
         $this->authenticateUser($user, false);
         $this->postJson('/api/account/policies', ['accepted' => true, 'version' => config('onboarding.policy_version')])->assertOk();
         $id = $this->postJson('/api/account/identity', ['image' => UploadedFile::fake()->image('synthetic-admin.jpg', 100, 100), 'document_type' => 'passport', 'consent' => true, 'version' => config('onboarding.policy_version')])->assertOk()->assertJsonPath('account_verified', false)->json('identity_id');
@@ -41,7 +41,7 @@ class AdminIdentityTest extends TestCase
         $this->putJson('/api/admin/settings', [])->assertUnprocessable();
         $this->postJson('/api/admin/identities/'.$id.'/review', ['decision' => 'approved', 'checked' => true])->assertForbidden();
         $this->getJson('/api/admin/identities/'.$id.'/image')->assertOk();
-        $this->getJson('/api/account/verification')->assertOk()->assertJsonPath('identity_status', 'pending');
+        $this->getJson('/api/account/verification')->assertOk()->assertJsonPath('email_verified', false)->assertJsonPath('identity_status', 'pending');
         $this->postJson('/api/auth/logout')->assertOk();
     }
 
@@ -60,7 +60,7 @@ class AdminIdentityTest extends TestCase
         $this->getJson('/api/admin/identities')->assertOk();
     }
 
-    public function test_operator_bootstrap_requires_pending_admin_consent_email_and_independent_attestation(): void
+    public function test_operator_bootstrap_requires_pending_admin_consent_and_independent_attestation(): void
     {
         [$admin, $id] = $this->pendingAdmin();
         $question = 'Are you the designated municipal operator, and have you independently checked this administrator in person against their original Philippine government photo ID and matching account name?';
@@ -79,7 +79,7 @@ class AdminIdentityTest extends TestCase
         $citizen = User::factory()->create();
         $this->artisan('hazard:review-admin-identity', ['email' => $citizen->email])->assertFailed();
         [$admin, $id] = $this->pendingAdmin();
-        $admin->forceFill(['local_email_verified_at' => null])->save();
+        $admin->forceFill(['name' => 'Changed administrator name'])->save();
         $question = 'Are you the designated municipal operator, and have you independently checked this administrator in person against their original Philippine government photo ID and matching account name?';
         $this->artisan('hazard:review-admin-identity', ['email' => $admin->email])->expectsConfirmation($question, 'yes')->assertFailed();
         $this->assertDatabaseHas('identity_verifications', ['id' => $id, 'status' => 'pending']);

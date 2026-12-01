@@ -228,7 +228,7 @@ Community reporting/confirmation requires verified local email and current polic
 
 Volunteers submit one Philippine photo ID with separate consent. It is resized locally, validated, re-encoded and encrypted privately. No ID number, selfie, biometric template or government-registry result is collected. Independent approval awards a blue verified identity badge beside the profile name. Withdrawal/name changes remove the badge. Reviewers cannot approve their own IDs, and a badge never certifies report truth.
 
-Deployment invokes InitialAccountSeeder through the normal seeder. The starter admin uses private environment credentials, enrolls MFA, verifies email and accepts policies; no ID is required to begin administration. In Settings, an admin can create another admin, authorize a bounded MFA setup window and delete another account after confirmation. Current/last active account deletion is refused. Removed accounts lose access while soft deletion preserves municipal action history and an actor/target audit. Repeated seeding preserves existing accounts and does not resurrect deleted starter identities. Google/Facebook authentication has been removed; existing email/password and recovery remain.
+Deployment invokes InitialAccountSeeder through the normal seeder. The starter admin uses private environment credentials, enrolls MFA and accepts policies; no ID is required to begin administration. In Settings, an admin can create another admin, authorize a bounded MFA setup window and delete another account after confirmation. Current/last active account deletion is refused. Removed accounts lose access while soft deletion preserves municipal action history and an actor/target audit. Repeated seeding preserves existing accounts and does not resurrect deleted starter identities. Google/Facebook authentication has been removed; existing email/password and recovery remain.
 
 ## 3.7 Reporting and response design
 
@@ -343,7 +343,7 @@ Verification cases examine injected account status, stale/replayed mail proofs, 
 
 The prepared layout combines frontend/API on HTTPS while keeping source/private storage outside public_html. Packaging includes explicit application source, fresh compiled assets, relocated public entry, production environment template and hash manifest. Local environment, evidence, IDs, logs and workstation dependencies are excluded. Install production Composer dependencies against the host platform.
 
-The owner supplied local SMTP settings; redacted checks confirm required values are present, and a real workstation SMTP authentication-only connection passed without sending a message. This is distinct from delivery or testing from Hostinger. Hosting tier and domain remain undecided, and a public privacy contact is not yet supplied. HTTPS links, host mail, resources, cron, scanner availability, backup recovery and first-administrator MFA/email/policy setup remain prerequisites.
+The owner supplied local SMTP settings; redacted checks confirm required values are present, and a real workstation SMTP authentication-only connection passed without sending a message. This is distinct from delivery or testing from Hostinger. Hosting tier and domain remain undecided, and a public privacy contact is not yet supplied. HTTPS links, host mail, resources, cron, scanner availability, backup recovery and first-administrator MFA and policy setup remain prerequisites.
 
 Android shares the gate, but synchronized assets are not a signed APK. Native tooling, a reachable HTTPS backend and physical tests remain required. Store distribution also requires the native target/version work in the Android guide.
 
@@ -396,7 +396,7 @@ Finally, no conclusion about municipal satisfaction, improved rescue times, acce
 
 1. Finalize the domain and a Hostinger tier meeting PHP, Composer/SSH, MySQL, private-storage and cron requirements; verify actual limits.
 2. Approve the public privacy contact, review authority, assisted alternatives and account/incident/backup retention before real collection.
-3. Seed the initial administrator with private credentials, complete MFA/email/policy setup and test replacement/deletion in Settings. Exercise voluntary ID approval/withdrawal and verify that reporting stays available without the badge.
+3. Seed the initial administrator with private credentials, complete MFA and policy setup and test replacement/deletion in Settings. Exercise voluntary ID approval/withdrawal and verify that reporting stays available without the badge.
 4. Test mail delivery, HTTPS links, cookies/CORS, private-file denial, scheduler, scanner and isolated restore. Enable optional FCM/R2 only after acceptance.
 5. Conduct approved task-based evaluation with representative roles/devices and report failures/assistance as well as successes.
 6. Build/sign Android and verify camera, GPS, Keystore, push and accessibility on hardware. Maintain versions before store distribution.
