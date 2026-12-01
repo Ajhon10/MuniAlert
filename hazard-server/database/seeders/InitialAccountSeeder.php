@@ -39,7 +39,7 @@ class InitialAccountSeeder extends Seeder
             // authorize another bounded window using hazard:account-security.
             $user->mfa_enrollment_until = now()->addMinutes(15);
             $user->save();
-            $this->command?->info('Initial administrator created. Sign in, enroll authenticator MFA, verify email and accept the current policies.');
+            $this->command?->info('Initial administrator created. Sign in, enroll in authenticator MFA and accept the current policies.');
         });
     }
 }

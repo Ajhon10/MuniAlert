@@ -27,10 +27,11 @@ class AccountOnboarding
             $status = 'expired';
         }
         $accepted = DB::table('policy_acceptances')->where('user_id', $user->id)->where('version', config('onboarding.policy_version'))->exists();
-        $ready = $user->is_active && $user->local_email_verified_at !== null && $accepted;
+        $emailVerified = $user->local_email_verified_at !== null;
+        $ready = $user->is_active && $accepted && ($user->role === 'admin' || $emailVerified);
         $verified = $ready && $status === 'approved';
 
-        return ['email_verified' => $user->local_email_verified_at !== null, 'policies_accepted' => $accepted,
+        return ['email_verified' => $emailVerified, 'policies_accepted' => $accepted,
             'policy_version' => config('onboarding.policy_version'), 'identity_status' => $status,
             'identity_reason' => $identity?->reason, 'identity_id' => $identity?->id,
             'identity_available' => $this->configured(), 'mail_available' => app(AccountRecovery::class)->available(),

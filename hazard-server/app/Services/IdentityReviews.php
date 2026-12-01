@@ -29,7 +29,9 @@ class IdentityReviews
             $row = DB::table('identity_verifications')->where('id', $identity)->lockForUpdate()->first();
             abort_unless($row && $row->status === 'pending' && now()->lt($row->expires_at) && $row->applicant_name === $user->name, 409, 'This submission changed or expired. Refresh the review queue.');
             $state = app(AccountOnboarding::class)->state($user);
-            abort_unless($state['email_verified'] && $state['policies_accepted'], 409, 'The account must verify its email and accept the current policies first.');
+            abort_unless($state['account_ready'], 409, $user->role === 'admin'
+                ? 'The account must accept the current policies first.'
+                : 'The account must verify its email and accept the current policies first.');
             abort_unless($row->path && Storage::disk('identity')->exists($row->path), 409, 'The ID image is unavailable. Ask the applicant to withdraw and resubmit.');
             abort_unless(Storage::disk('identity')->delete($row->path), 503, 'Identity storage is unavailable.');
             DB::table('identity_verifications')->where('id', $identity)->update(['status' => $decision, 'path' => null,

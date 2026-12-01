@@ -1,5 +1,11 @@
 # Phased task tracker
 
+## Administrator email verification — 1 December 2026
+
+- [x] Require current policy acceptance and authenticator MFA for administrator access. Keep administrator email verification optional for recovery.
+- [x] Require a locally verified email and current policies for community reporting and confirmations.
+- [x] Exercise administration and optional administrator ID review with an unverified email in the Laravel and Chromium test paths.
+
 ## Unified identity and local environment ? 24 November 2026
 
 - [x] Use MuniAlert throughout current app labels, policies, source/package names, deployment templates and documentation; preserve historical evidence and required storage migration aliases.

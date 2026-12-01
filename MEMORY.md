@@ -1,5 +1,9 @@
 # Persistent project memory
 
+## Administrator email verification — 1 December 2026
+
+The administrator role requires an active account, current policy acceptance and MFA for municipal access. Email verification is optional for that role and still enables email-based password recovery for eligible addresses. Community members still must verify email and accept current policies before reporting, confirming a report or submitting an optional ID. Administrator ID submission and review use the same account readiness rule as municipal access. Existing policy acceptances, verification timestamps and recovery requirements are retained.
+
 ## Unified MuniAlert identity and local environment alignment ? 24 November 2026
 
 The user requires one name throughout the app and documents: MuniAlert. Current policies/UI, developer tools, package names, deployment templates/private folder, Java namespace/application ID and generated documents use this name. The unreleased Android ID is ph.municipal.munialert; a different ID is a separate installation and requires matching Firebase registration before device testing. Existing encrypted data/APP_KEY and account/database/SMTP values are preserved. Read-only legacy native/push keys and the old generated-web marker remain solely for safe migration/cleanup. Historical raw evidence retains original recorded content; concrete checkout paths remain operational paths.
