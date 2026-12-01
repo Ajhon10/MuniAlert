@@ -33,7 +33,11 @@ for (const [name, command] of checks) {
   const result = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit', env: phpEnv({ CI: '1', COMPOSER_CACHE_DIR: resolve(root, 'hazard-server/.composer-cache') }) });
   report.checks.push({ name, command, passed: result.status === 0, exitCode: result.status });
   writeFileSync(resolve(root, '.cache/verification-last.json'), JSON.stringify(report, null, 2));
-  if (result.status !== 0) { console.error(`\nVerification failed: ${name}. GitHub push is blocked.`); process.exit(1); }
+  if (result.status !== 0) {
+    if (process.env.GITHUB_ACTIONS === 'true') console.error(`::error title=Workspace verification failed::${name} (exit ${result.status ?? 'unknown'})`);
+    console.error(`\nVerification failed: ${name}. GitHub push is blocked.`);
+    process.exit(1);
+  }
 }
 report.passed = true; report.completedAt = new Date().toISOString();
 writeFileSync(resolve(root, '.cache/verification-last.json'), JSON.stringify(report, null, 2));
