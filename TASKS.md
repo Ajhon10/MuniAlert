@@ -1,5 +1,10 @@
 # Phased task tracker
 
+## GitHub verification and publishing — 1 December 2026
+
+- [x] Use the locked Playwright release's bundled Chromium and operating system libraries in GitHub Actions.
+- [x] Create and publish a working branch for each future set of GitHub changes.
+
 ## Verification resends and security emails — 1 December 2026
 
 - [x] Keep verification links valid until their deadline or successful email verification and preserve newest-only password resets.
