@@ -2,6 +2,14 @@
 
 Updated 9 November 2026. Start with the phone's Chrome browser over USB. Test the installed Capacitor app separately for native camera, secure storage and push. Browser emulation and a GitHub push do not establish physical Android acceptance.
 
+## Public downloads
+
+Visitors can find Android and iPhone or iPad instructions under **Download app**. On phones, open **More** first. Both browsers can add the live HTTPS website to the home screen.
+
+- For a native release, build a signed Android APK using the approved, phone-reachable HTTPS API origin. Test installation, sign-in, camera, and location on a physical phone. Host the APK at a public HTTPS file URL ending in `.apk`, set `VITE_ANDROID_APK_URL` to that URL, and rebuild the web client.
+- The manual GitHub Actions workflow creates a debug artifact for team testing. The production download page uses a release APK.
+- Set `VITE_IOS_APP_URL` to the MuniAlert App Store listing or an active public TestFlight invitation when the signed iOS build is available. An iOS build requires an Xcode environment and Apple distribution signing. Rebuild the web client after updating the link.
+
 **Fresh collaborator download:** complete [the PC quickstart](COLLABORATOR_QUICKSTART.md) first. The owner only needs to send repository access/instructions for an independent local test; see [the file handoff checklist](COLLABORATOR_FILE_CHECKLIST.md). USB browser testing needs no APK, Android Studio or owner Firebase files. A phone-only tester needs an actual hosted HTTPS test URL, or a configured APK plus its running HTTPS backend.
 
 ## 1. Clone and start the private workspace

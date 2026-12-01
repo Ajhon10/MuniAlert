@@ -16,7 +16,6 @@ class DatabaseSeeder extends Seeder
     {
         $departments = CsvData::read('departments.csv');
         $categories = CsvData::read('categories.csv');
-        $badges = CsvData::read('badges.csv');
         $settings = CsvData::read('settings.csv');
         foreach ($departments as $row) {
             Validator::make($row, ['id' => 'required|alpha_dash|max:40', 'name' => 'required|string|max:120'])->validate();
@@ -24,24 +23,17 @@ class DatabaseSeeder extends Seeder
         foreach ($categories as $row) {
             Validator::make($row, ['id' => 'required|alpha_dash|max:40', 'name' => 'required|string|max:120', 'department_id' => ['required', Rule::in(array_column($departments, 'id'))]])->validate();
         }
-        foreach ($badges as $row) {
-            Validator::make($row, ['threshold' => 'required|integer|min:1', 'name' => 'required|string|max:80', 'color' => 'required|in:bronze,silver,gold,platinum', 'description' => 'required|string|max:1000', 'reward_type' => 'required|in:none'])->validate();
-        }
         foreach ($settings as $row) {
             Validator::make($row, ['key' => 'required|in:map,hotlines,dashboard_background', 'value' => 'required|json'])->validate();
         }
-        DB::transaction(function () use ($departments, $categories, $badges, $settings) {
+        // The badge migration initializes defaults once. Keep intentional deletions and threshold edits on reseed.
+        DB::transaction(function () use ($departments, $categories, $settings) {
             // Fill missing reference data; preserve administrator edits and routing.
             foreach ($departments as $row) {
                 Department::firstOrCreate(['id' => $row['id']], $row);
             }
             foreach ($categories as $row) {
                 Category::firstOrCreate(['id' => $row['id']], $row);
-            }
-            foreach ($badges as $row) {
-                if (! DB::table('badges')->where('threshold', $row['threshold'])->exists()) {
-                    DB::table('badges')->insert($row + ['created_at' => now(), 'updated_at' => now()]);
-                }
             }
             foreach ($settings as $row) {
                 if (! DB::table('municipal_settings')->where('key', $row['key'])->exists()) {

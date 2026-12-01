@@ -1,5 +1,15 @@
-{{ $purpose === 'reset' ? 'Reset your MuniAlert password' : 'Verify your MuniAlert email' }} using this link within 30 minutes:
+MuniAlert
+
+{{ $title }}
+{{ $intro }}
 
 {{ $url }}
 
-If you did not request this, ignore this email. Administrator MFA is still required after a password reset.
+Expires {{ $expiry }}. This link works once.
+@if ($authenticatorNote)
+{{ $authenticatorNote }}
+@endif
+
+{{ $replacement }}
+
+If you didn’t request this, you can ignore this email.

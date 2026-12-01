@@ -43,6 +43,7 @@ class User extends Authenticatable
         'mfa_failures',
         'mfa_locked_until',
         'mfa_enrollment_until',
+        'mfa_initial_setup_pending',
         'security_version',
         'is_active',
     ];
@@ -75,6 +76,7 @@ class User extends Authenticatable
             'mfa_recovery_codes' => 'encrypted:array',
             'mfa_confirmed_at' => 'datetime',
             'mfa_enrollment_until' => 'datetime',
+            'mfa_initial_setup_pending' => 'boolean',
             'mfa_locked_until' => 'datetime',
             'mfa_failures' => 'integer',
             'local_email_verified_at' => 'datetime',

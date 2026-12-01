@@ -77,6 +77,20 @@ test('admin gets distinct configured sounds for fresh hazards and a notification
   await adminLogin(page); await accountOption(page, 'Settings');
   const sounds = page.locator('.admin-alert-settings');
   await sounds.getByRole('button', { name: 'Enable sound alerts', exact: true }).click();
+  const prompt = page.locator('.admin-sound-banner');
+  const header = page.locator('.topbar');
+  await expect(prompt).toBeVisible();
+  const headerBounds = await header.boundingBox();
+  const promptBounds = await prompt.boundingBox();
+  expect(promptBounds!.y).toBeGreaterThanOrEqual(headerBounds!.y + headerBounds!.height);
+  await prompt.getByRole('button', { name: 'Hide sound alert prompt', exact: true }).click();
+  await expect(prompt).toHaveCount(0);
+  await expect(sounds.getByRole('button', { name: 'Sound enabled', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(prompt).toHaveCount(0);
+  await sounds.getByRole('button', { name: 'Show sound alert prompt', exact: true }).click();
+  await expect(prompt).toBeVisible();
+  await sounds.getByRole('button', { name: 'Enable sound alerts', exact: true }).click();
   await sounds.getByLabel('Fire sound', { exact: true }).selectOption('urgent'); await sounds.getByRole('slider', { name: 'Alert volume', exact: true }).fill('70');
   const origin = `http://127.0.0.1:${process.env.HAZARD_API_PORT || '18000'}`;
   const registration = await request.post(`${origin}/api/auth/register`, { data: { ...policyAcceptance, name: 'Synthetic Sound Reporter', email: `sound-${Date.now()}@example.test`, password: 'synthetic-sound-reporter-password' } }); expect(registration.status()).toBe(201);
@@ -129,5 +143,6 @@ test('floating guide stays above the phone dock and returns keyboard focus after
   }
   await page.screenshot({ path: 'test-results/floating-guide-phone-200.png', animations: 'disabled' });
   await help.click(); const tour = page.getByRole('dialog', { name: 'Feature tour', exact: true }); await expect(tour).toBeVisible();
-  await tour.press('Escape'); await expect(tour).toHaveCount(0); await expect(help).toBeFocused();
+  await tour.getByRole('button', { name: 'Close feature tour' }).click();
+  await expect(tour).toHaveCount(0); await expect(help).toBeFocused();
 });

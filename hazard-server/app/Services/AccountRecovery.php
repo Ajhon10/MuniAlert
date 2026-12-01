@@ -13,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class AccountRecovery
 {
+    private const OPERATOR_RESET = 'operator-admin-reset';
+
     public function __construct(private AccountMfa $mfa, private SecuritySessions $sessions, private SecurityEvents $events) {}
 
     public function available(): bool
@@ -29,33 +31,56 @@ class AccountRecovery
 
     public function request(string $email, string $purpose, ?Request $request = null): void
     {
+        $this->queueLink($email, $purpose, $request);
+    }
+
+    public function requestAdminRecovery(string $email): bool
+    {
+        return $this->queueLink($email, 'reset', null, true);
+    }
+
+    private function queueLink(string $email, string $purpose, ?Request $request, bool $operatorReset = false): bool
+    {
         if (! $this->available()) {
-            return;
+            return false;
         }
+
         // The user lock serializes issuance/reset/email changes and throttles a
         // recipient independently of shared IPs. No unknown-account distinction.
-        DB::transaction(function () use ($email, $purpose, $request) {
+        return DB::transaction(function () use ($email, $purpose, $request, $operatorReset) {
             $user = User::where('email', strtolower(trim($email)))->lockForUpdate()->first();
-            if (! $user || ! $user->is_active || ! app(AccountMailDelivery::class)->recipientAllowed($user->email) || ($purpose === 'reset' && (! $user->has_password || ! $user->local_email_verified_at))) {
-                return null;
+            if (! $user || ! $user->is_active || ! app(AccountMailDelivery::class)->recipientAllowed($user->email)
+                || ($purpose === 'reset' && ! $this->canReset($user, $operatorReset))) {
+                return false;
             }
             if (DB::table('security_challenges')->where('user_id', $user->id)->where('purpose', $purpose)->where('created_at', '>', now()->subMinute())->exists()) {
-                return null;
+                return false;
             }
-            DB::table('security_challenges')->where('user_id', $user->id)->where('purpose', $purpose)->update(['consumed' => true, 'payload' => null]);
+            // Verification emails prove access to the same address. A resend must
+            // leave previously delivered links usable until one proves ownership.
+            if ($purpose === 'reset') {
+                DB::table('security_challenges')->where('user_id', $user->id)->where('purpose', $purpose)->update(['consumed' => true, 'payload' => null]);
+            }
             $proof = Str::random(64);
             $id = (string) Str::uuid();
             DB::table('security_challenges')->insert([
                 'id' => $id, 'user_id' => $user->id, 'token_hash' => hash('sha256', $proof), 'purpose' => $purpose,
                 'security_version' => $user->security_version, 'fingerprint' => $this->mfa->fingerprint($user),
-                'role' => $user->role, 'platform' => 'mail', 'expires_at' => now()->addMinutes(30), 'created_at' => now(), 'updated_at' => now(),
+                'role' => $user->role, 'platform' => 'mail', 'binding' => $operatorReset ? self::OPERATOR_RESET : null,
+                'expires_at' => now()->addMinutes(30), 'created_at' => now(), 'updated_at' => now(),
                 'payload' => Crypt::encryptString($proof),
             ]);
-            $this->events->record($purpose === 'reset' ? 'recovery_requested' : 'email_verification_requested', $user, $request);
+            $event = $purpose === 'reset' ? 'recovery_requested' : 'email_verification_requested';
+            $this->events->record($operatorReset ? 'operator_admin_recovery_requested' : $event, $user, $request);
             SendSecurityMail::dispatch($id)->onConnection('security-mail')->onQueue('security-mail');
 
-            return null;
+            return true;
         });
+    }
+
+    private function canReset(User $user, bool $operatorReset): bool
+    {
+        return $user->has_password && ($operatorReset ? $user->role === 'admin' : $user->local_email_verified_at !== null);
     }
 
     public function consume(string $token, string $purpose, ?string $password, Request $request): void
@@ -73,23 +98,35 @@ class AccountRecovery
                 || ! hash_equals($challenge->token_hash, hash('sha256', $proof)) || ! hash_equals($challenge->fingerprint, $this->mfa->fingerprint($user))) {
                 return false;
             }
-            DB::table('security_challenges')->where('id', $id)->update(['consumed' => true]);
+            $operatorReset = $challenge->binding === self::OPERATOR_RESET;
+            if ($purpose === 'reset' && ! $this->canReset($user, $operatorReset)) {
+                return false;
+            }
             if ($purpose === 'verify') {
+                DB::table('security_challenges')->where('user_id', $user->id)->where('purpose', 'verify')->where('consumed', false)
+                    ->update(['consumed' => true, 'payload' => null]);
                 $user->forceFill(['local_email_verified_at' => now()])->save();
                 $this->events->record('email_verified', $user, $request);
             } else {
-                if (! $user->has_password || ! $user->local_email_verified_at) {
-                    return false;
+                DB::table('security_challenges')->where('id', $id)->update(['consumed' => true, 'payload' => null]);
+                if ($operatorReset) {
+                    $user->local_email_verified_at ??= now();
+                    if (! $user->mfa_enabled) {
+                        $user->mfa_enrollment_until = now()->addMinutes(15);
+                        $user->mfa_initial_setup_pending = false;
+                    }
                 }
                 $user->password = $password;
                 $this->sessions->invalidate($user);
-                $this->events->record('password_recovered', $user, $request);
+                $this->events->record($operatorReset ? 'operator_admin_recovery_completed' : 'password_recovered', $user, $request);
             }
 
             return true;
         }) : false;
         if (! $valid) {
-            throw ValidationException::withMessages(['token' => 'This link is invalid or expired. Request a new link.']);
+            throw ValidationException::withMessages(['token' => $purpose === 'verify'
+                ? 'This verification link is invalid or expired. Sign in and request a new link in Settings → Account security & email.'
+                : 'This link is invalid or expired. Request a new link.']);
         }
     }
 }

@@ -6,6 +6,7 @@ use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class InitialAccountSeederTest extends TestCase
@@ -28,10 +29,50 @@ class InitialAccountSeederTest extends TestCase
         $this->assertTrue(Hash::check('synthetic-private-password', $user->password));
         $this->assertNull($user->local_email_verified_at);
         $this->assertFalse($user->mfa_enabled);
+        $this->assertTrue($user->mfa_initial_setup_pending);
+        $this->assertNull($user->mfa_enrollment_until);
         $this->assertDatabaseCount('policy_acceptances', 0);
         $this->assertDatabaseCount('identity_verifications', 0);
         $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'synthetic-private-password'])
             ->assertOk()->assertJsonPath('enrollment_required', true)->assertJsonMissingPath('token');
+    }
+
+    public function test_delayed_first_sign_in_lets_the_starter_enroll_once_and_own_their_credentials(): void
+    {
+        config(['initial_accounts.password' => 'synthetic-starter-password']);
+        app(DatabaseSeeder::class)->run();
+        $admin = User::sole();
+        $this->travel(1)->days();
+
+        $login = ['email' => $admin->email, 'password' => 'synthetic-starter-password'];
+        $start = fn () => $this->postJson('/api/auth/login', $login)->assertOk()
+            ->assertJsonPath('enrollment_required', true)->assertJsonMissingPath('token')->json();
+        $expired = $start();
+        $this->travel(config('security.challenge_minutes') + 1)->minutes();
+        $this->postJson('/api/auth/mfa/verify', ['challenge_token' => $expired['challenge_token'], 'code' => '000000'])->assertUnprocessable();
+
+        $setup = $start();
+        $code = (new Google2FA)->oathTotp($setup['secret'], intdiv(now()->timestamp, 30));
+        $session = $this->postJson('/api/auth/mfa/verify', ['challenge_token' => $setup['challenge_token'], 'code' => $code])
+            ->assertOk()->assertJsonCount(10, 'recovery_codes')->assertJsonMissingPath('user.mfa_initial_setup_pending')->json();
+        $this->assertFalse($admin->fresh()->mfa_initial_setup_pending);
+        $this->assertTrue($admin->fresh()->mfa_enabled);
+        $this->assertNull($admin->fresh()->local_email_verified_at);
+
+        $this->withToken($session['token'])->postJson('/api/account/policies', ['accepted' => true, 'version' => config('onboarding.policy_version')])
+            ->assertOk()->assertJsonPath('can_administer', true)->assertJsonPath('email_verified', false);
+        $this->getJson('/api/admin/stats')->assertOk();
+        $this->patchJson('/api/profile', ['name' => $admin->name, 'email' => 'new-owner@example.test',
+            'current_password' => 'synthetic-starter-password', 'password' => 'synthetic-new-password',
+            'password_confirmation' => 'synthetic-new-password'])->assertOk();
+
+        app(DatabaseSeeder::class)->run();
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame('new-owner@example.test', $admin->fresh()->email);
+        $this->assertTrue(Hash::check('synthetic-new-password', $admin->fresh()->password));
+        $this->assertFalse($admin->fresh()->mfa_initial_setup_pending);
+        $this->postJson('/api/auth/login', ['email' => 'new-owner@example.test', 'password' => 'synthetic-new-password'])
+            ->assertOk()->assertJsonPath('mfa_required', true)->assertJsonPath('enrollment_required', false);
     }
 
     public function test_production_seed_accepts_private_initial_credentials_and_is_idempotent(): void

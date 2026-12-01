@@ -47,7 +47,7 @@ class AdminAccountController extends Controller
             DB::table('admin_account_actions')->insert(['actor_id' => $request->user()->id, 'target_id' => $user->id, 'action' => 'created', 'created_at' => now()]);
         });
 
-        return response()->json(['message' => 'Administrator created. Complete MFA enrollment within 15 minutes, then verify email and accept the policies.'], 201);
+        return response()->json(['message' => 'Administrator created. Complete MFA enrollment within 15 minutes, then accept the current policies.'], 201);
     }
 
     public function enrollment(Request $request, int $administrator)
@@ -56,7 +56,7 @@ class AdminAccountController extends Controller
         DB::transaction(function () use ($request, $administrator) {
             $user = User::where('role', 'admin')->whereKey($administrator)->lockForUpdate()->firstOrFail();
             abort_unless($user->is_active && ! $user->mfa_enabled, 409, 'Only an active administrator awaiting MFA setup can receive a new enrollment window.');
-            $user->forceFill(['mfa_enrollment_until' => now()->addMinutes(15)])->save();
+            $user->forceFill(['mfa_enrollment_until' => now()->addMinutes(15), 'mfa_initial_setup_pending' => false])->save();
             app(SecurityEvents::class)->record('administrator_enrollment_authorized', $user, $request);
             DB::table('admin_account_actions')->insert(['actor_id' => $request->user()->id, 'target_id' => $user->id, 'action' => 'enrollment_authorized', 'created_at' => now()]);
         });
@@ -77,7 +77,7 @@ class AdminAccountController extends Controller
             app(SecuritySessions::class)->invalidate($user);
             DB::table('device_tokens')->where('user_id', $user->id)->delete();
             DB::table('sessions')->where('user_id', $user->id)->delete();
-            $user->forceFill(['is_active' => false, 'mfa_enrollment_until' => null])->save();
+            $user->forceFill(['is_active' => false, 'mfa_enrollment_until' => null, 'mfa_initial_setup_pending' => false])->save();
             app(SecurityEvents::class)->record('administrator_deleted', $user, $request);
             DB::table('admin_account_actions')->insert(['actor_id' => $request->user()->id, 'target_id' => $user->id, 'action' => 'deleted', 'created_at' => now()]);
             // Preserve foreign-key references in municipal history/audit records.

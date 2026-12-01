@@ -18,9 +18,13 @@ Open `http://localhost:5173`. Leave `VITE_API_BASE_URL` blank for this browser w
 
 The development command reuses an existing client from this workspace instead of failing when its port is occupied. From the parent MuniAlert folder, prefer `npm run dev` to start/check both API and web together. A server from another project on that port is reported and left untouched.
 
+### Jump from the browser to a Vue source file
+
+From the MuniAlert root, stop the regular dev server and run `npm.cmd run dev:inspect`. Open `http://localhost:5173` and select the crosshair on the Vue DevTools dock. Hover over the page to see which Vue file renders that element, then click it to open the file and line in VS Code. This mode listens on localhost. Use `npm.cmd run dev` for the regular development server.
+
 Run `npm run typecheck` and `npm run build` to verify the client. For Android, configure a reachable HTTPS `VITE_API_BASE_URL` before `npm run android:sync`.
 
-Citizens see hazard reporting, confirmed-report news, comments/reactions, emergency hotlines, and their profile/badges. Administrators see an operations workspace with report review and **Content management** for hotlines, default map center, and badge/reward descriptions. The header clock uses Philippine time. The app confirms report submission, discarding/deleting a report, logout, and publishing edits. Cash/gift details are display-only until the municipality fulfills them through a separate process.
+Citizens see hazard reporting, confirmed-report news, comments/reactions, emergency hotlines, and their profile/badges. Administrators see an operations workspace with report review and **Dynamic settings** for hotlines, default map center, and badge/reward descriptions. The header clock uses Philippine time. The app confirms report submission, discarding/deleting a report, logout, and publishing edits. Cash/gift details are display-only until the municipality fulfills them through a separate process.
 
 Keep `.env`, Firebase configuration, signing keys, generated builds, and dependencies out of Git. Use the separate `hazard-server` setup guide for MySQL and administrator creation.
 

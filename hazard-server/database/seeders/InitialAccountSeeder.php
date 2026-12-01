@@ -35,11 +35,9 @@ class InitialAccountSeeder extends Seeder
         DB::transaction(function () use ($name, $email, $password) {
             $user = new User(compact('name', 'email', 'password'));
             $user->role = 'admin';
-            // Provision immediately before the first login; an operator can
-            // authorize another bounded window using hazard:account-security.
-            $user->mfa_enrollment_until = now()->addMinutes(15);
+            $user->mfa_initial_setup_pending = true;
             $user->save();
-            $this->command?->info('Initial administrator created. Sign in, enroll authenticator MFA, verify email and accept the current policies.');
+            $this->command?->info('Initial administrator created. On first sign-in, set up your authenticator, then accept the current policies.');
         });
     }
 }

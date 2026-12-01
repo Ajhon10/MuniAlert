@@ -55,7 +55,7 @@ Verification cases examine injected account status, stale/replayed mail proofs, 
 
 The prepared layout combines frontend/API on HTTPS while keeping source/private storage outside public_html. Packaging includes explicit application source, fresh compiled assets, relocated public entry, production environment template and hash manifest. Local environment, evidence, IDs, logs and workstation dependencies are excluded. Install production Composer dependencies against the host platform.
 
-The owner supplied local SMTP settings; redacted checks confirm required values are present, and a real workstation SMTP authentication-only connection passed without sending a message. This is distinct from delivery or testing from Hostinger. Hosting tier and domain remain undecided, and a public privacy contact is not yet supplied. HTTPS links, host mail, resources, cron, scanner availability, backup recovery and first-administrator MFA/email/policy setup remain prerequisites.
+The owner supplied local SMTP settings; redacted checks confirm required values are present, and a real workstation SMTP authentication-only connection passed without sending a message. This is distinct from delivery or testing from Hostinger. Hosting tier and domain remain undecided, and a public privacy contact is not yet supplied. HTTPS links, host mail, resources, cron, scanner availability, backup recovery and first-administrator MFA and policy setup remain prerequisites.
 
 Android shares the gate, but synchronized assets are not a signed APK. Native tooling, a reachable HTTPS backend and physical tests remain required. Store distribution also requires the native target/version work in the Android guide.
 

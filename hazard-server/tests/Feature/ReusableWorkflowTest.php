@@ -58,6 +58,41 @@ class ReusableWorkflowTest extends TestCase
         $this->assertSame(1, User::count());
     }
 
+    public function test_administrator_can_manage_achievement_definitions_without_reseeding_deleted_badges(): void
+    {
+        $badge = [
+            'name' => 'Community Watch', 'description' => 'Recognizes verified community reports.',
+            'threshold' => 25, 'color' => 'bronze', 'reward_type' => 'gift', 'reward_description' => 'Certificate',
+        ];
+        $bronze = DB::table('badges')->where('threshold', 50)->value('id');
+        $this->postJson('/api/admin/badges', $badge)->assertUnauthorized();
+        $this->authenticateUser(User::factory()->create());
+        $this->postJson('/api/admin/badges', $badge)->assertForbidden();
+        $this->patchJson("/api/admin/badges/{$bronze}", $badge)->assertForbidden();
+        $this->deleteJson("/api/admin/badges/{$bronze}")->assertForbidden();
+
+        $this->authenticateUser(User::factory()->create(['role' => 'admin']));
+        $this->postJson('/api/admin/badges', array_replace($badge, ['threshold' => 50]))->assertUnprocessable()->assertJsonValidationErrors('threshold');
+        $this->postJson('/api/admin/badges', array_replace($badge, ['threshold' => 0, 'color' => 'unknown', 'reward_description' => null]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['threshold', 'color', 'reward_description']);
+        $id = $this->postJson('/api/admin/badges', $badge)->assertCreated()->assertJsonPath('threshold', 25)->json('id');
+        $this->patchJson("/api/admin/badges/{$id}", array_replace($badge, ['threshold' => 35, 'color' => 'silver', 'reward_type' => 'cash', 'cash_amount' => 75.50]))
+            ->assertOk()->assertJsonPath('threshold', 35)->assertJsonPath('color', 'silver')->assertJsonPath('reward_description', null);
+
+        // Existing clients can still update the descriptive fields without sending the threshold or color.
+        $legacyEdit = ['name' => 'Updated badge', 'description' => 'Updated achievement description.', 'reward_type' => 'none'];
+        $this->patchJson("/api/admin/badges/{$id}", $legacyEdit)->assertOk()->assertJsonPath('threshold', 35)->assertJsonPath('cash_amount', null);
+        $this->getJson('/api/badges')->assertJsonFragment(['id' => $id, 'name' => 'Updated badge']);
+        $this->getJson('/api/profile')->assertJsonFragment(['id' => $id, 'earned' => false]);
+
+        $this->deleteJson("/api/admin/badges/{$bronze}")->assertNoContent();
+        $this->deleteJson("/api/admin/badges/{$bronze}")->assertNotFound();
+        $this->patchJson("/api/admin/badges/{$bronze}", $legacyEdit)->assertNotFound();
+        $this->seed();
+        $this->getJson('/api/badges')->assertJsonMissing(['id' => $bronze])->assertJsonFragment(['id' => $id, 'name' => 'Updated badge']);
+        $this->getJson('/api/profile')->assertJsonMissing(['threshold' => 50]);
+    }
+
     public function test_saved_code_resets_once_revokes_sessions_and_preserves_admin_mfa(): void
     {
         $user = User::factory()->create(['role' => 'admin']);

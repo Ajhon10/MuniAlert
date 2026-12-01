@@ -68,7 +68,9 @@ test('highlighted feature tour covers the phone controls and returns to the manu
   await expect(page.getByRole('heading', { name: 'Guide & user manual', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Start feature tour', exact: true }).click();
   await expect(tour).toBeVisible();
-  await page.keyboard.press('Escape'); await expect(tour).toHaveCount(0);
+  await page.keyboard.press('Escape'); await expect(tour).toBeVisible();
+  await tour.getByRole('button', { name: 'Close feature tour' }).click();
+  await expect(tour).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

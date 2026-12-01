@@ -3,7 +3,7 @@ import AppForm from './AppForm.vue';
 import FormInput from './FormInput.vue';
 import PasswordInput from './PasswordInput.vue';
 import { ref } from 'vue';
-import { api } from '../services/api';
+import { api, csrf } from '../services/api';
 import { recoveryLink } from '../services/accountSecurity';
 import { notify, useFeedback } from '../services/feedback';
 const emit = defineEmits<{ done: [] }>();
@@ -11,8 +11,10 @@ const email = ref(''); const password = ref(''); const confirmation = ref(''); c
 const method = ref<'email' | 'code'>('email'); const code = ref('');
 useFeedback([error]);
 async function submit() {
+  if (busy.value) return;
   busy.value = true; error.value = ''; message.value = '';
   try {
+    await csrf();
     const result = await api<{ message: string }>(recoveryLink.value ? '/api/auth/recovery/consume' : method.value === 'code' ? '/api/auth/recovery/code' : '/api/auth/recovery', { method: 'POST', body: JSON.stringify(recoveryLink.value ? { ...recoveryLink.value, password: password.value || null, password_confirmation: confirmation.value || null } : method.value === 'code' ? { email: email.value, code: code.value.trim(), password: password.value, password_confirmation: confirmation.value } : { email: email.value }) });
     message.value = result.message; notify(result.message, 'info');
     if (recoveryLink.value || method.value === 'code') { recoveryLink.value = null; password.value = confirmation.value = code.value = ''; emit('done'); }

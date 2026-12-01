@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Services\AccountRecovery;
 use App\Services\SecurityEvents;
 use App\Services\SecuritySessions;
 use Illuminate\Console\Command;
@@ -10,18 +11,31 @@ use Illuminate\Support\Facades\DB;
 
 class ManageAccountSecurity extends Command
 {
-    protected $signature = 'hazard:account-security {email} {--suspend} {--resume} {--role=} {--reset-mfa} {--authorize-mfa}';
+    protected $signature = 'hazard:account-security {email} {--suspend} {--resume} {--role=} {--reset-mfa} {--authorize-mfa} {--send-admin-reset}';
 
-    protected $description = 'Operator-only suspension, role changes or approved MFA recovery; revokes existing credentials';
+    protected $description = 'Operator-only account security changes and administrator recovery';
 
-    public function handle(SecuritySessions $sessions, SecurityEvents $events): int
+    public function handle(SecuritySessions $sessions, SecurityEvents $events, AccountRecovery $recovery): int
     {
         $role = $this->option('role');
-        if (count(array_filter([$this->option('suspend'), $this->option('resume'), $role, $this->option('reset-mfa'), $this->option('authorize-mfa')])) !== 1
+        if (count(array_filter([$this->option('suspend'), $this->option('resume'), $role, $this->option('reset-mfa'), $this->option('authorize-mfa'), $this->option('send-admin-reset')])) !== 1
             || ($role && ! in_array($role, ['citizen', 'admin'], true)) || ! filter_var($this->argument('email'), FILTER_VALIDATE_EMAIL)) {
             $this->error('Supply one action and a plain email address.');
 
             return self::FAILURE;
+        }
+        if ($this->option('send-admin-reset')) {
+            if (! $this->confirm('Send a one-time reset link to this administrator’s recorded mailbox?')) {
+                return self::FAILURE;
+            }
+            if (! $recovery->requestAdminRecovery($this->argument('email'))) {
+                $this->error('No link queued. Check account eligibility, mail configuration and recent requests.');
+
+                return self::FAILURE;
+            }
+            $this->info('Administrator reset link queued for delivery.');
+
+            return self::SUCCESS;
         }
         if (! $this->confirm('Has the municipality approved this account change and, for MFA recovery, independently verified the owner?')) {
             return self::FAILURE;
@@ -42,6 +56,7 @@ class ManageAccountSecurity extends Command
             }
             if ($role) {
                 $user->role = $role;
+                $user->mfa_initial_setup_pending = false;
             }
             if ($this->option('suspend')) {
                 $user->is_active = false;
@@ -54,6 +69,7 @@ class ManageAccountSecurity extends Command
             }
             if ($this->option('reset-mfa') || $this->option('authorize-mfa')) {
                 $user->mfa_enrollment_until = now()->addMinutes(15);
+                $user->mfa_initial_setup_pending = false;
             }
             $sessions->invalidate($user);
             $events->record($this->option('reset-mfa') ? 'operator_mfa_reset' : ($this->option('authorize-mfa') ? 'operator_mfa_authorized' : ($role ? 'role_changed' : ($this->option('suspend') ? 'account_suspended' : 'account_resumed'))), $user);

@@ -37,7 +37,7 @@ class CheckSecurityConfiguration extends Command
         ];
         if ($this->option('phase') === '2') {
             try {
-                $schema = Schema::hasColumn('users', 'mfa_enrollment_until') && Schema::hasTable('security_challenges');
+                $schema = Schema::hasColumns('users', ['mfa_enrollment_until', 'mfa_initial_setup_pending']) && Schema::hasTable('security_challenges');
                 $reporterSchema = Schema::hasTable('policy_acceptances') && Schema::hasTable('identity_verifications');
                 $activeAdmins = $reporterSchema ? User::where('role', 'admin')->where('is_active', true)->get() : collect();
                 $identitiesReady = $activeAdmins->isNotEmpty() && $activeAdmins->every(fn ($admin) => app(AccountOnboarding::class)->state($admin)['can_administer']);
@@ -51,7 +51,7 @@ class CheckSecurityConfiguration extends Command
             $checks = [...$checks,
                 ['security_schema', 'Account security migrations applied', $schema],
                 ['admin_enrollment', 'Active administrators have completed MFA enrollment', $adminsReady],
-                ['admin_identities', 'Active administrators have verified email and accepted current policies; ID is optional', $identitiesReady],
+                ['admin_identities', 'Active administrators have accepted current policies; email and ID verification are optional', $identitiesReady],
                 ['csp_build', 'Built web policy forbids inline/evaluated scripts and framing', is_string($policy) && str_contains($policy, "script-src 'self';") && str_contains($policy, "frame-ancestors 'none'") && ! str_contains($policy, 'unsafe-eval')],
                 ['security_mail', 'Verified-email recovery has a real configured mail transport', app(AccountRecovery::class)->available()],
                 ['reporter_verification', 'Reporter verification schema and public operator privacy contact configured', $reporterSchema && app(AccountOnboarding::class)->configured()],

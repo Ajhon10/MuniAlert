@@ -58,7 +58,9 @@ All API/authentication responses now use private/no-store caching and baseline s
 | POST | `/api/reports/{report}/confirm` | Authenticated | Confirm someone else's active report |
 | DELETE | `/api/reports/{report}` | Owner, before verification | Soft-delete an unverified report; audited and removed from public lists |
 | PUT | `/api/admin/settings` | Administrator | Publish map center, zoom and up to 20 hotlines |
-| PATCH | `/api/admin/badges/{badge}` | Administrator | Edit badge name, description, and cash/gift information |
+| POST | `/api/admin/badges` | Administrator | Create an achievement badge with a unique verified-report threshold |
+| PATCH | `/api/admin/badges/{badge}` | Administrator | Edit the badge name, description, threshold, color, and reward |
+| DELETE | `/api/admin/badges/{badge}` | Administrator | Remove the badge from the catalog and from profile achievement lists |
 | POST | `/api/news/{report}/reactions` | Citizen | Toggle one `helpful` or `support` reaction |
 | POST | `/api/news/{report}/comments` | Citizen | Post a 2–1000 character comment |
 | DELETE | `/api/news/{report}/comments/{comment}` | Comment owner/admin | Remove a comment |
@@ -191,7 +193,7 @@ Administrator password/provider success returns a limited MFA response (`mfa_req
 | GET | `/api/security/status` | Current account factor/recovery-count/local-email/delivery flags; no secret values |
 | POST | `/api/security/reauthenticate` | Current password when present plus fresh factor when enabled; current-device proof lasts five minutes |
 | POST | `/api/security/recovery-codes` | Fresh verification required; replace codes once and revoke other credentials |
-| POST | `/api/security/verify-email` | Authenticated request to the stored email; admin requires fresh verification; delivery must be configured |
+| POST | `/api/security/verify-email` | Authenticated request to the stored email. Admins require recent authentication. Each verification link keeps its original 30-minute deadline. Successful verification closes the remaining links for the account. |
 
 Code/proof errors return generic 422; expired/revoked/suspended or insufficient administrator credentials return 401. A sensitive write requiring fresh verification returns 428 with `reauthentication_required`, `password_required` and `mfa_required` before changing data. The client verifies then retries once. Each TOTP step and recovery code is single-use. Setup requires a separately approved operator window. Generic recovery does not auto-login or remove MFA. Admin settings/report/evidence writes also record redacted security events.
 
@@ -249,7 +251,7 @@ Hotline settings additionally accept optional service police/fire/medical/rescue
 | GET `/api/policies` | Public; current version, operator/public privacy contact, terms/privacy paragraphs; no credentials |
 | GET `/api/account/verification` | Authenticated; own email/policy/identity status, readiness, supported types and can_report; no image/path |
 | POST `/api/account/policies` | Authenticated; accepted=true, version=current; idempotent acceptance |
-| POST `/api/account/identity` | Either role with verified local email/current acceptance; document_type, consent=true, version=current and one multipart image; private JPEG/PNG/WebP <=1 MB, <=1920px; 3 attempts/hour; 409 for already pending/approved; 503 without public privacy contact |
+| POST `/api/account/identity` | Either role with current policy acceptance; community members also need verified local email; document_type, consent=true, version=current and one multipart image; private JPEG/PNG/WebP <=1 MB, <=1920px; 3 attempts/hour; 409 for already pending/approved; 503 without public privacy contact |
 | DELETE `/api/account/identity` | Own submission only; deletes image and removes optional badge; reporting/admin access is preserved |
 | GET `/api/admin/identities` | Admin; 20 pending nonexpired rows/page, deterministic creation/UUID order |
 | GET `/api/admin/identities/{identity}/image` | Admin plus recent authentication; nonexpired pending image only; authenticated WebP/no-store; 30/minute |
@@ -260,7 +262,7 @@ Web `/auth/register` and native `/api/auth/register` additionally require accept
 
 ## Both-role verification
 
-Both roles require locally verified email and acceptance of current policies (2026-11-24-r3); administrators additionally require MFA. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal/name changes or unmet email/policy requirements. User/login/profile and verification responses expose server-derived account_ready and identity_verified booleans. account_verified remains a compatibility alias for identity_verified, never an authorization input. Client-supplied role/verification flags cannot award a badge.
+Both roles accept the current policies (2026-11-24-r3). Community members verify their email before reporting or confirming hazards. Administrators enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. User/login/profile and verification responses expose server-derived account_ready and identity_verified booleans. account_verified remains a compatibility alias for identity_verified, never an authorization input. Client-supplied role/verification flags cannot award a badge.
 
 | Method | Route | Contract |
 | --- | --- | --- |

@@ -31,7 +31,11 @@ class SendSecurityMail implements ShouldQueue
     public function handle(AccountRecovery $recovery, AccountMfa $mfa): void
     {
         $challenge = DB::table('security_challenges')->where('id', $this->challengeId)->first();
-        if (! $challenge || $challenge->consumed || ! $challenge->payload || Carbon::parse($challenge->expires_at)->lte(now())) {
+        if (! $challenge || $challenge->consumed || ! $challenge->payload) {
+            return;
+        }
+        $expiresAt = Carbon::parse($challenge->expires_at);
+        if ($expiresAt->lte(now())) {
             return;
         }
         $user = User::find($challenge->user_id);
@@ -43,7 +47,7 @@ class SendSecurityMail implements ShouldQueue
         }
         $url = rtrim(config('security.frontend_url'), '/').'/#'.$challenge->purpose.'='.rawurlencode($challenge->id.'.'.Crypt::decryptString($challenge->payload));
         try {
-            Mail::to($user->email)->send(new AccountSecurityLink($url, $challenge->purpose));
+            Mail::to($user->email)->send(new AccountSecurityLink($url, $challenge->purpose, $expiresAt));
         } catch (\Throwable) {
             // Provider exceptions may include a token or message body.
             app(SecurityEvents::class)->record('security_mail_failed', $user);

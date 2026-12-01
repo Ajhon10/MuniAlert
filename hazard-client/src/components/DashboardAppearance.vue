@@ -34,16 +34,20 @@ async function save() {
   <section class="cms-card dashboard-appearance">
     <h2><ImagePlus :size="21" aria-hidden="true" />Dashboard background</h2>
     <p class="field-help">Choose an approved community image. It appears on everyone's dashboard with a soft overlay to keep text readable. Avoid personal information or incident evidence.</p>
-    <div class="background-preview" :class="{ 'has-image': preview || published }">
-      <img v-if="preview || published" :src="preview || published" alt="Dashboard background preview">
-      <div class="background-preview-content"><span>MuniAlert</span><strong>Community dashboard</strong><div><span>Active hazards</span><b>04</b></div></div>
-    </div>
-    <label class="background-picker">Choose background image<FormInput ref="input" type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy" @change="choose" /></label>
-    <p class="field-help">JPG, PNG or WebP · up to 1 MB · maximum 1920 pixels per side. A landscape image works best.</p>
-    <div class="button-row background-actions">
-      <button v-if="file" class="button primary" :disabled="busy" @click="pending = 'publish'">Publish dashboard background</button>
-      <button v-if="file" class="button secondary" :disabled="busy" @click="clearDraft">Discard preview</button>
-      <button v-if="published" class="text-button" :disabled="busy" @click="pending = 'remove'"><Trash2 :size="17" aria-hidden="true" />Remove background</button>
+    <div class="background-layout">
+      <div class="background-preview">
+        <img v-if="preview || published" :src="preview || published" alt="Dashboard background preview">
+        <div class="background-preview-content"><span>MuniAlert</span><strong>Community dashboard</strong></div>
+      </div>
+      <div class="background-controls">
+        <label class="background-picker">Choose background image<FormInput ref="input" type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy" @change="choose" /></label>
+        <p class="field-help">JPG, PNG or WebP · up to 1 MB · maximum 1920 pixels per side. A landscape image works best.</p>
+        <div v-if="file || published" class="button-row background-actions">
+          <button v-if="file" class="button primary" :disabled="busy" @click="pending = 'publish'">Publish dashboard background</button>
+          <button v-if="file" class="button secondary" :disabled="busy" @click="clearDraft">Discard preview</button>
+          <button v-if="published" class="text-button" :disabled="busy" @click="pending = 'remove'"><Trash2 :size="17" aria-hidden="true" />Remove background</button>
+        </div>
+      </div>
     </div>
 
     <ConfirmDialog v-if="pending" :title="pending === 'publish' ? 'Publish dashboard background?' : 'Remove dashboard background?'" :message="pending === 'publish' ? 'This approved image will be visible to everyone using the dashboard.' : 'The dashboard will return to its default appearance.'" :confirm-label="pending === 'publish' ? 'Publish background' : 'Remove background'" :busy="busy" :error="error" @close="pending = null" @confirm="save" />

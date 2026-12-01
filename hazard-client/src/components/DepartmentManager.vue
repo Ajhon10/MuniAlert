@@ -35,7 +35,7 @@ async function saveRouting(category: Category) {
 </script>
 <template>
   <section class="department-manager cms-card">
-    <header class="management-heading"><div><span class="eyebrow">Municipal operations / Configuration</span><h2><Building2 :size="22" aria-hidden="true" /> Departments & report routing</h2><p class="field-help">Manage responsible offices and assign each hazard type. Existing reports keep their assigned office.</p></div><button class="button primary" @click="draft = { id: '', name: '', is_active: true, existing: false }"><Plus :size="18" />Add department</button></header>
+    <header class="management-heading"><div><h2><Building2 :size="22" aria-hidden="true" /> Departments & report routing</h2><p class="field-help">Manage responsible offices and assign each hazard type. Existing reports keep their assigned office.</p></div><button class="button primary" @click="draft = { id: '', name: '', is_active: true, existing: false }"><Plus :size="18" />Add department</button></header>
     <div class="management-toolbar"><label class="search-field"><Search :size="18" aria-hidden="true" /><FormInput v-model="search" type="search" aria-label="Search departments" placeholder="Search departments" /></label><span>{{ filtered.length }} offices</span></div>
     <p v-if="loading" role="status">Loading departments…</p>
     <div v-else><DataTable :rows="filtered" :columns="[{ label: 'Office' }, { label: 'Status' }, { label: 'Hazard types' }, { label: 'Actions' }]"><template #row="{ row: department }"><td><strong>{{ department.name }}</strong><small>{{ department.id }}</small></td><td>{{ department.is_active ? 'Active' : 'Archived' }}</td><td>{{ categories.filter(c => c.department_id === department.id).length }}</td><td><button class="button secondary" :aria-label="`Edit ${department.name}`" @click="draft = { ...department, is_active: !!department.is_active, existing: true }">Edit</button></td></template></DataTable><p v-if="!filtered.length" class="field-help">No matching departments.</p></div>
@@ -44,14 +44,20 @@ async function saveRouting(category: Category) {
   <Modal v-if="draft" :title="draft.existing ? 'Edit department' : 'Add department'" @close="draft = null"><AppForm id="department-form" class="form-body" @submit.prevent="save"><label>Office identifier<FormInput v-model="draft.id" name="id" :readonly="draft.existing" placeholder="e.g. health" /></label><label>Office name<FormInput v-model="draft.name" name="name" autocomplete="organization" /></label><label v-if="draft.existing" class="checkbox-label"><FormInput v-model="draft.is_active" type="checkbox" name="is_active" />Active office</label><p class="field-help">Reassign its hazard types before archiving an office. Existing reports and their history are preserved.</p></AppForm><template #footer><button class="button primary" type="submit" form="department-form" :disabled="busy">{{ busy ? 'Saving…' : 'Save department' }}</button></template></Modal>
 </template>
 <style scoped>
-.department-manager { grid-column: 1 / -1; }
+.department-manager { grid-column: 1 / -1; container-type: inline-size; }
 .management-heading, .management-toolbar { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 16px; margin-bottom: 22px; }
 .management-heading h2 { display: flex; align-items: center; gap: 10px; }
 .management-heading > div { flex: 1 1 300px; }
 .management-toolbar .search-field { flex: 1 1 250px; max-width: 480px; }
 td small { display: block; color: var(--text-muted); }
-.department-routing { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; margin-top: 18px; }
-.department-routing form { display: grid; gap: 10px; align-content: start; }
-.department-routing label { display: grid; gap: 8px; }
+.department-routing { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; }
+.department-routing form { display: grid; gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.department-routing label { display: grid; gap: 8px; min-width: 0; }
 .department-routing select { width: 100%; }
+@container (min-width: 35rem) {
+  .department-routing form { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container (min-width: 66rem) {
+  .department-routing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>

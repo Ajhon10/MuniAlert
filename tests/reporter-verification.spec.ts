@@ -24,14 +24,21 @@ test('email and policies allow reporting without an ID; optional review earns a 
   await page.getByRole('button', { name: 'Report a hazard', exact: true }).click();
   await page.getByRole('dialog', { name: 'Before you report', exact: true }).getByRole('button', { name: 'No, continue to the report', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Report a hazard', exact: true })).toHaveCount(0);
-  // Read a synthetic queued link only inside the isolated browser database;
-  // consume through the real endpoint. This does not assert SMTP delivery.
+  // Use the synthetic queued proof from the isolated fixture to exercise the email link in a browser tab.
   const code = `require 'vendor/autoload.php'; $app = require 'bootstrap/app.php'; $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap(); $driver=config('database.default'); $db=config('database.connections.'.$driver.'.database'); if (!app()->environment('testing') || !(($driver==='sqlite' && str_replace('\\\\','/',$db)===str_replace('\\\\','/',dirname(base_path()).'/.cache/e2e.sqlite')) || ($driver==='mysql' && $db==='municipal_hazards_e2e'))) exit(2); $user=App\\Models\\User::where('email',getenv('E2E_VERIFY_EMAIL'))->firstOrFail(); $row=Illuminate\\Support\\Facades\\DB::table('security_challenges')->where('user_id',$user->id)->where('purpose','verify')->where('consumed',false)->first(); echo $row->id.'.'.Illuminate\\Support\\Facades\\Crypt::decryptString($row->payload);`;
   const proof = spawnSync(php, ['-r', code], { cwd: resolve(__dirname, '../hazard-server'), env: { ...phpEnv(), E2E_VERIFY_EMAIL: email }, encoding: 'utf8', windowsHide: true });
   expect(proof.status).toBe(0);
   const origin = `http://127.0.0.1:${process.env.HAZARD_API_PORT || '18000'}`;
-  const consumed = await request.post(`${origin}/api/auth/recovery/consume`, { data: { token: proof.stdout.trim(), purpose: 'verify' } });
-  expect(consumed.status()).toBe(200);
+  const mailTab = await page.context().newPage();
+  try {
+    await mailTab.goto(`/#verify=${encodeURIComponent(proof.stdout.trim())}`);
+    await expect(mailTab).not.toHaveURL(/#verify=/);
+    const consumed = mailTab.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/auth/recovery/consume');
+    await mailTab.getByRole('button', { name: 'Verify email', exact: true }).click();
+    expect((await consumed).status()).toBe(200);
+  } finally {
+    await mailTab.close();
+  }
   await panel.getByRole('button', { name: 'Refresh verification status', exact: true }).click();
   await expect(panel).toContainText('Email verified.');
   await expect(panel).toContainText('You are ready to report.');

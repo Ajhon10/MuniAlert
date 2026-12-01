@@ -58,7 +58,8 @@ class AccountMfa
 
     private function enrollmentAuthorized(User $user): bool
     {
-        return $user->mfa_enrollment_until !== null && Carbon::parse($user->mfa_enrollment_until)->isFuture();
+        return ($user->role === 'admin' && $user->mfa_initial_setup_pending)
+            || ($user->mfa_enrollment_until !== null && Carbon::parse($user->mfa_enrollment_until)->isFuture());
     }
 
     /** Called while holding the user row lock, across every challenge/device. */
@@ -149,7 +150,8 @@ class AccountMfa
                 $secret = Crypt::decryptString($challenge->payload);
                 $step = $this->totp->verifyKeyNewer($secret, $data['code'], 0, 1, intdiv(now()->timestamp, 30));
                 if ($step !== false) {
-                    $user->forceFill(['mfa_secret' => $secret, 'mfa_confirmed_at' => now(), 'mfa_enrollment_until' => null, 'mfa_last_step' => $step, 'mfa_failures' => 0, 'mfa_locked_until' => null])->save();
+                    $user->forceFill(['mfa_secret' => $secret, 'mfa_confirmed_at' => now(), 'mfa_enrollment_until' => null,
+                        'mfa_initial_setup_pending' => false, 'mfa_last_step' => $step, 'mfa_failures' => 0, 'mfa_locked_until' => null])->save();
                     $this->sessions->invalidate($user);
                     $codes = $this->recoveryCodes($user);
                     $valid = true;

@@ -9,6 +9,8 @@ test('administrator can withdraw optional ID and retain administration across re
   await accountOption(page, 'Settings');
   const own = page.getByRole('region', { name: 'Administrator verification', exact: true });
   await expect(own).toContainText('Your administrator account is ready.');
+  await expect(own.getByRole('heading', { name: /Email address/ })).toHaveCount(0);
+  await expect(page.getByText(/Email verification is optional for administrator access/)).toBeVisible();
   await own.getByRole('button', { name: 'Withdraw identity verification', exact: true }).click();
   await expect(own).toContainText('Withdrawn');
   await expect(page.locator('.identity-review')).toBeVisible();

@@ -1,5 +1,9 @@
 # 06 — Citizen and administrator user manual
 
+## Install MuniAlert on your phone
+
+Open **Download app** in the sidebar. On a phone, use **More → Download app**. Follow the instructions for Android Chrome or iPhone and iPad Safari to add MuniAlert to your home screen. The page offers the Android APK or an App Store or TestFlight link when a native release is available.
+
 ## Dashboard greeting and compact help — 16 November 2026
 
 The Dashboard welcomes you with Magandang umaga, Magandang hapon or Magandang gabi using Philippine time, and your first name after sign-in. Basista Municipal Hall and your workspace label now appear beside this welcome, freeing the sidebar for navigation. The live date/time stays in the header on both desktop and phones.
@@ -14,9 +18,9 @@ When the server becomes reachable, the banner shows **Connected** for three seco
 
 ## Updated controls and recovery — 12 November 2026
 
-Dismiss dialogs using the X in their header. Footers contain actions only. Errors float above the page without reducing form space; dismiss a message or use Go to field to correct the server-reported field. Notifications preview at most two lines: select one to open its full authorized report. Opening an achievement card grows that card only.
+Dismiss dialogs using the X in their header. Outside clicks and Escape leave the dialog and any entered information open. Errors float above the page without reducing form space; dismiss a message or use Go to field to correct the server-reported field. Notifications preview at most two lines: select one to open its full authorized report. Opening an achievement card grows that card only.
 
-Report location uses GPS or a map pin. Pan/tap/drag the map, or choose Place pin at map center, then confirm the location. Raw latitude/longitude inputs are hidden. Content management lets administrators add/edit offices and set each hazard's responsible office; reassign categories before archiving an office. New routing does not rewrite existing report history.
+Report location uses GPS or a map pin. Pan/tap/drag the map, or choose Place pin at map center, then confirm the location. Raw latitude/longitude inputs are hidden. Dynamic settings lets administrators add/edit offices and set each hazard's responsible office; reassign categories before archiving an office. New routing does not rewrite existing report history.
 
 Forgot your password offers Send email reset link or Use recovery code. Email needs a verified deliverable account address and configured municipal mail. Save one-time recovery codes from Settings before losing access. A password reset signs out old sessions and keeps administrator authenticator 2FA required. Google/Facebook sign-in has been removed.
 
@@ -79,7 +83,9 @@ Your original description, exact incident location, observations, photos, accoun
 
 Open **Verified news** to read separately reviewed community summaries. Citizens can react, comment, and share using the Share button, Facebook, X, WhatsApp, or a copied link. Comments show your account name. Publication requires recorded factual acceptance and a separate administrator publication of a reviewed public title and summary; verification alone does not publish a report. Rejected and unverified reports are excluded.
 
-Open **My profile** to change your name, email, or password. Password changes require the current password. Bronze, silver, gold and platinum badges are earned at 50, 100, 1,000 and 10,000 of your reports currently in confirmed states. Cash and gift descriptions are municipal offers; the app does not pay or deliver them automatically.
+Open **My profile** to change your name, email, or password. Password changes require the current password. The standard bronze, silver, gold and platinum badges start at 50, 100, 1,000 and 10,000 of your reports currently in confirmed states. The profile shows the municipality's current thresholds and reward descriptions.
+
+Administrators open **Dynamic settings**, then **Achievement badges & rewards**. Select **Add achievement**, or use the Edit and Delete controls in the upper-right corner of a card. Save a name, description, unique verified-report threshold, color, and any reward in the dialog. Confirm deletion to remove the badge from the catalog and from profiles. The municipality fulfills cash and gift rewards.
 
 For a report still **Submitted** or **Under verification**, open it and choose **Delete unverified report**. Confirm the deletion. It disappears from listings; an audit record remains. A reporter cannot delete a verified report.
 
@@ -95,7 +101,7 @@ For a report still **Submitted** or **Under verification**, open it and choose *
 8. Mark **Responding** when the team starts the response, **Resolved** when the hazard has been addressed, and **Closed** after final review.
 9. Add a meaningful note for every update. The reporter receives a private notification and the system records an audit entry.
 
-Use **Content management** to set the initial map center and zoom, add approved emergency hotlines, and edit badge descriptions and cash/gift information. Confirm each publication. Hotline changes become visible to citizens immediately. Test the numbers with the municipality before publishing them.
+Use **Dynamic settings** to set the initial map center and zoom, add approved emergency hotlines, and edit badge descriptions and cash/gift information. Confirm each publication. Hotline changes become visible to citizens immediately. Test the numbers with the municipality before publishing them.
 
 Administrators see operations navigation and cannot submit citizen reports. All roles can edit their profile and see their badges. Philippine time appears in the desktop utilities or the compact screen's content heading.
 
@@ -145,7 +151,7 @@ Use **Incident summary** in the admin navigation (on a phone, **More → Inciden
 
 Open **Settings → Open guide and user manual** (on a phone, use **More → Settings**). The page is also linked by `?view=guide`. Choose **Citizen guide** or **Administrator guide**, then open a topic or search for GPS, photos, privacy, updates or summary exports. A no-match message lets you clear the search and recover. Use **Back to settings** to return. The manual text is bundled with the application and can be read even if API requests fail after the app loads; this does not imply offline submission or offline web installation.
 
-Choose **Start feature tour** for a highlighted walkthrough of the overview, reporting/metrics, filters, map, report list and account area. Use Back/Next, Skip tour, the close button or Escape. The final step returns to the manual. The tour reads the interface and does not submit or modify a report. On the web, **Print / save PDF** expands the currently displayed topics for printing; clear the search first to print the selected audience’s complete instructions. Standalone exports are available as the [citizen manual PDF](MUNIALERT-CITIZEN-MANUAL.pdf) and [administrator manual PDF](MUNIALERT-ADMIN-MANUAL.pdf).
+Choose **Start feature tour** for a highlighted walkthrough of the overview, reporting/metrics, filters, map, report list and account area. Use Back and Next to move through the tour, or use the close button to leave it. The final step returns to the manual. On the web, **Print / save PDF** expands the currently displayed topics for printing. Clear the search first to print the selected audience’s complete instructions. Standalone exports are available as the [citizen manual PDF](MUNIALERT-CITIZEN-MANUAL.pdf) and [administrator manual PDF](MUNIALERT-ADMIN-MANUAL.pdf).
 
 
 ## Map styles, boundaries and hazard types
@@ -164,7 +170,7 @@ Sign-in, reporting, report details and confirmations keep their title/close butt
 
 ## Administrator: authenticator and recovery codes
 
-Before initial setup, the authorized municipal operator verifies your identity and opens a short enrollment window. Sign in with your existing password or connected provider, scan the private QR code with your authenticator (or enter the setup key), then enter a fresh code. Save the ten recovery codes privately, outside the phone. Each code works once. Never share the setup key, QR code, password or recovery codes in a report/comment.
+The starter administrator signs in with the email and initial password provided at deployment. Scan the private QR code with your authenticator or enter its setup key, then enter a fresh code. If the setup challenge expires, sign in again. Save the ten recovery codes privately outside the phone. Each code works once. Never share the setup key, QR code, password or recovery codes in a report or comment.
 
 Later sign-ins need the six-digit authenticator code or a saved recovery code. Paste a complete code into the first cell or type the six digits; keyboard arrows move between cells. Choose **Use a recovery code** for a backup code. If a code was just used, wait for a fresh code. Expired setup needs a new sign-in and, if the operator window expired, fresh operator approval. **Settings → Account security & email** shows unused-code count and lets you replace codes after verification. Sensitive administrative changes may ask for your password/code again; your pending edit is retained. Cancelling verification does not save it.
 
@@ -172,7 +178,7 @@ If municipal email delivery is enabled, verify your local email from **Settings 
 
 ## Dashboard background, reading and saved login
 
-Dashboard replaces the Overview/Operations navigation label. Administrators open Content management → Dashboard background to preview an approved JPG/PNG/WebP up to 1 MB and 1920 pixels per side, then confirm publication. Everyone sees the background on the dashboard; use an approved image without personal information or incident evidence. Discard preview cancels the draft; Remove background restores the default. High contrast hides decoration on that device.
+Dashboard replaces the Overview/Operations navigation label. Administrators open Dynamic settings → Dashboard background to preview an approved JPG/PNG/WebP up to 1 MB and 1920 pixels per side, then confirm publication. Everyone sees the background on the dashboard; use an approved image without personal information or incident evidence. Discard preview cancels the draft; Remove background restores the default. High contrast hides decoration on that device.
 
 Reading & accessibility now uses a text-size icon and aligned label above the sidebar community card. Page entry fades/headings and count animations run unless system/app Reduce motion is enabled. Closing/reopening retains signed-in access on the device while cookies/app storage remain. Explicit Sign out revokes that device; password resets, suspension and other security changes can also revoke access. Restored administrators still verify identity for sensitive changes. The in-app guide and both printable manuals contain these instructions.
 
@@ -188,13 +194,13 @@ In **My profile → Hazard achievement collection**, each of ten categories has 
 
 ## Sounds, nearby agencies and floating help
 
-Administrators tap **Enable sound alerts**, then use **Settings → Hazard sound alerts** to choose per-category chime, pulse or urgent patterns, set volume, test and mute. A browser restart may need another enable tap. Old unread reports do not ring during initial synchronization. Sounds require an open app and browser/device audio permission; they are attention cues, not dispatch guarantees.
+Administrators can tap **Enable sound alerts** or **Hide sound alert prompt** below the workspace header. Use **Settings → Hazard sound alerts** to show the prompt again, choose per-category chime, pulse or urgent patterns, set volume, test and mute. Prompt visibility is saved for this administrator on this device. A browser restart may need another enable tap. Old unread reports do not ring during initial synchronization. Sounds require an open app and browser/device audio permission; they are attention cues, not dispatch guarantees.
 
 Urgent assistance requests are private reporter flags. Open the report from the bell, then **Contact agencies & responders**. Approved numbers and **Copy responder brief** remain available before factual/image checks. The brief includes reference/category/area and selected or verified incident coordinates; review it before sharing with an authorized agency. It excludes private photos, identity and notes. Nothing is automatically forwarded.
 
-In Content management, add approved agency numbers with service/area/address and optional paired coordinates. Closest means straight-line distance to the saved agency location. No contacts are currently published in the localhost database; publish approved contacts before public use. Do not use fictional test numbers as real hotlines.
+In Dynamic settings, add approved agency numbers with service/area/address and optional paired coordinates. Closest means straight-line distance to the saved agency location. No contacts are currently published in the localhost database; publish approved contacts before public use. Do not use fictional test numbers as real hotlines.
 
-The bottom-right **Help tour** button launches the highlighted walkthrough above the phone dock. The searchable manual remains in Settings. Closing/Escape returns keyboard focus to the launcher. See [implementation and service readiness](EMERGENCY_NOTIFICATIONS_IMAGE_REVIEW_2026-11-11.md).
+The bottom-right **Help tour** button launches the highlighted walkthrough above the phone dock. The searchable manual remains in Settings. The close button returns keyboard focus to the launcher. See [implementation and service readiness](EMERGENCY_NOTIFICATIONS_IMAGE_REVIEW_2026-11-11.md).
 
 
 ## Email setup and optional verified identity
@@ -207,4 +213,4 @@ The bottom-right **Help tour** button launches the highlighted walkthrough above
 
 ## Administrator account verification
 
-Both roles require locally verified email and acceptance of current policies (2026-11-24-r3); administrators additionally require MFA. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal/name changes or unmet email/policy requirements. In Settings, use Administrator accounts to create a replacement with a private initial password, authorize MFA setup if needed and delete another administrator after confirming. Your own account cannot be deleted while you use it. Deletion removes sign-in access and retains municipal action history. InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in within the 15-minute MFA setup window. Use hazard:account-security <email> --authorize-mfa if that window expires. Reruns preserve existing accounts and never recreate a deleted starter admin. Later administrators are created/deleted in Settings > Administrator accounts, with recent authentication, no self-deletion, last-active-admin protection and retained municipal history. A replacement admin must complete MFA/email/policies and sign in before removing the starter.
+Both roles accept the current policies (2026-11-24-r3). Community members verify their email before reporting or confirming hazards. Administrators enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. Open **Users** in the workspace menu to see administrator accounts. Use **Create administrator** to set up an account with a private initial password. You can also authorize MFA setup or delete another administrator after confirming. Your own account cannot be deleted while you use it. Deletion removes sign-in access and retains municipal action history. InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Later administrators are created/deleted in Users > Administrator accounts, with recent authentication, no self-deletion, last-active-admin protection and retained municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.

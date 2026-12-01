@@ -12,10 +12,10 @@ export const manualSections: ManualSection[] = [
     'Open the bell, or Updates in the mobile dock. Sign in if prompted. Notifications is no longer a sidebar destination.',
     'Select an item to open its report in My reports or the administrator review queue. Only that item becomes read. Mark all read is available separately.',
     'Unavailable or unauthorized reports stay protected and show a message. Never assume a notification means an emergency team was dispatched.',
-    'The highlighted Help tour is a floating button in the bottom-right above the phone dock. Close or Escape returns focus to it. The searchable manual remains in Settings.',
+    'The Help tour button sits above the phone dock. Use the tour’s close button to dismiss it and return focus to Help tour. The searchable manual remains in Settings.',
   ], keywords: 'notification bell inbox update unread navigate report floating help highlighted tour guide' },
   { id: 'attention-image-review', audience: 'admin', title: 'Hear alerts, contact agencies and review images', summary: 'Per-hazard sounds, responder contacts and private image checks.', steps: [
-    'Enable sound alerts with a tap, then open Settings → Hazard sound alerts to choose a pattern per hazard, volume, test or mute. Sound preferences are saved for this administrator on this device. Old unread alerts do not ring after sign-in.',
+    'Use the prompt below the workspace header to enable sound or choose Hide sound alert prompt. In Settings → Hazard sound alerts, you can show the prompt again, set volume, choose a sound per hazard, test or mute. Sound preferences are saved for this administrator on this device. Old unread alerts do not ring after sign-in.',
     'Sound works while the app is open and the browser allows audio. A closed app, suspended browser or silent device may not play it. The bell and visual assistance flag remain available.',
     'Open the reported hazard from the bell. Contact agencies & responders is available before image/factual review. Call a published number or Copy responder brief, then review it before forwarding to an authorized agency. Copying does not send it automatically.',
     'Private image authenticity review shows Not assessed when no local detector is configured. Otherwise it shows advisory estimates; neither low nor high AI likelihood proves the photo or incident authentic/false. Photos stay on MuniAlert.',
@@ -39,7 +39,7 @@ export const manualSections: ManualSection[] = [
     'Your collection is private to your account. Rejected or withdrawn eligible records can change progress. Stay at a safe distance; do not approach danger for an achievement. Cash and gift fulfillment is a separate municipal decision.',
   ], keywords: 'achievement badge category milestone fire flooding road tree electrical streetlight waste reward progress' },
   { id: 'dashboard-appearance', audience: 'admin', title: 'Choose the dashboard background', summary: 'Preview, publish or remove an approved community image.', steps: [
-    'Open Content management and find Dashboard background. Choose a JPG, PNG or WebP up to 1 MB, no more than 1920 pixels per side. Landscape images fit best.',
+    'Open Dynamic settings and find Dashboard background. Choose a JPG, PNG or WebP up to 1 MB, no more than 1920 pixels per side. Landscape images fit best.',
     'Check the preview. Use an approved community image without personal information or incident evidence. Publish dashboard background asks for confirmation before making the image visible to everyone.',
     'The dashboard keeps a soft overlay and readable cards. High contrast hides the decorative background on that device. Remove background returns everyone to the default appearance.',
   ], keywords: 'dashboard overview operations background image upload photo preview appearance' },
@@ -48,12 +48,16 @@ export const manualSections: ManualSection[] = [
     'To leave a shared device, open the header account icon, choose Log out and confirm Sign out. This signs out that device. Password resets, suspension and other security changes can also revoke saved access.',
     'Administrators may still need a fresh password and authenticator code before sensitive changes. Reopening the app does not grant fresh verification for an administrative action.',
   ], keywords: 'login session persistent close reopen restart logout sign out device' },
+  { id: 'administrator-accounts', audience: 'admin', title: 'Manage administrator accounts', summary: 'View administrators and create accounts for municipal staff.', steps: [
+    'Open Users in the workspace menu to view current administrators and their authenticator setup status.',
+    'Use Create administrator to enter a name, email and private initial password for the new account. They enroll an authenticator and accept the current policies on sign-in.',
+  ], keywords: 'users administrator admin account create manage enrollment' },
   { id: 'account-security', audience: 'all', title: 'Protect and recover your account', summary: 'Authenticator codes, verified email and municipal support.', steps: [
-    'Administrators need an operator-approved enrollment window before initial authenticator setup. Sign in, scan the private QR code or enter the setup key in your authenticator, then verify a fresh code.',
+    'The starter administrator signs in with the email and initial password supplied at deployment, then sets up their own authenticator. Scan the private QR code or enter the setup key and verify a fresh code. If the challenge expires, sign in again.',
     'Save the ten recovery codes privately outside the phone. Each authenticator time step and recovery code works once. If a code was already used, wait for the next code. Never include these values in a report, comment or support screenshot.',
     'Sensitive administrative changes may ask for your password and authenticator or recovery code again. Your pending edit is kept; cancelling verification does not save it. Verification lasts five minutes on the current session/device.',
     'Settings → Account security & email shows the unused recovery-code count and allows replacing codes after verification. Replacing codes revokes other credentials.',
-    'When municipal email delivery is enabled, verify your local account email from Settings → Account security & email. Enable Report update emails there to receive references and status changes for your own reports. Forgot your password? requests a single-use 30-minute link for an eligible verified account. A provider email assertion is separate; provider-only accounts use their provider recovery process.',
+    'Use My profile to change your email address or password. Community members verify email before reporting. Administrators can verify email under Settings → Account security & email to use email recovery. Forgot your password? sends a single-use 30-minute link to a verified address when mail is configured.',
     'Forgot your password? Choose Send email reset link for a previously verified deliverable email, or Use recovery code with a code saved from Settings. Codes work once and can also replace an authenticator code; save them before losing access.',
     'A password reset revokes prior credentials and still requires administrator MFA. If your phone and recovery codes are lost, use the approved municipal support process. Email/scanner/hosting and physical-device acceptance are separate from source implementation.',
   ], keywords: 'security mfa authenticator two factor password reset recovery email codes login lost phone' },
@@ -144,10 +148,11 @@ export const manualSections: ManualSection[] = [
     'Select a chart period to read its category breakdown. Hazard category totals and View counts in a data table show exact values, including zero periods. Totals include unverified reports and exclude rejected or deleted records.',
     'Choose PDF, Word (.docx) or Excel (.xlsx), then Export summary. Each file includes the selected date range, date basis, chart and complete category counts. Apply changed controls before exporting; unapplied edits do not change the displayed report. Export page on a report list remains a separate export of its displayed rows.',
   ], note: 'Counts describe reports, not confirmed casualties or necessarily unique incidents. A change in counts does not establish why accidents occurred.', keywords: 'daily weekly monthly yearly summary analytics pdf word excel docx xlsx export statistics dates count period records' },
-  { id: 'settings', audience: 'admin', title: 'Manage approved municipal information', summary: 'Hotlines, map starting location and badge descriptions.', steps: [
-    'Open Content management or Manage. Set the starting map location and zoom for your municipality.',
+  { id: 'settings', audience: 'admin', title: 'Manage approved municipal information', summary: 'Hotlines, map starting location and achievement badges.', steps: [
+    'Open Dynamic settings or Manage. Set the starting map location and zoom for your municipality.',
     'Enter only locally approved emergency service names and phone numbers. Verify the numbers with the municipality before publishing them.',
-    'Save and confirm changes. Badge and reward descriptions are informational; payment or gift fulfillment is handled separately by the municipality.',
+    'Save and confirm changes to the map and hotline list.',
+    'In Achievement badges & rewards, select Add achievement or use Edit and Delete on a card. Each achievement needs its own verified-report threshold. The municipality fulfills any cash or gift rewards.',
   ], keywords: 'cms settings manage hotline phone emergency map badge reward' },
   { id: 'troubleshooting', audience: 'all', title: 'Fix common reporting problems', summary: 'Connection, GPS, photo, map and account recovery steps.', steps: [
     'The top banner stays visible when disconnected. Not connected to the internet: enable Wi-Fi or mobile data. Not connected to the municipal server: check your connection, use Retry connection, or wait for automatic retries. Connected appears briefly after recovery. Keep the form open and retry. Unsent forms are not automatically saved or submitted. Do not assume acceptance without a report reference number.',

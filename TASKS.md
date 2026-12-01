@@ -1,5 +1,41 @@
 # Phased task tracker
 
+## Verification resends and security emails — 1 December 2026
+
+- [x] Keep verification links valid until their deadline or successful email verification and preserve newest-only password resets.
+- [x] Refresh the HTML and plain-text security emails with the exact Philippine-time expiry. Confirm SMTP acceptance for the requested local administrator verification.
+- [x] Simplify both email layouts and review the action and expiry at desktop and phone widths.
+
+## Dynamic settings and achievement cards — 1 December 2026
+
+- [x] Use the available workspace width in Settings and give Dynamic settings full-width content sections with responsive controls.
+- [x] Add achievement cards with separate add, edit, and delete dialogs. Verify unique thresholds and preservation of intentional deletions across reseeding in SQLite and MySQL.
+
+## Vue source inspector — 1 December 2026
+
+- [x] Add Vue DevTools to the localhost-only `npm run dev:inspect` mode. Verify that clicking the iOS heading on the download page opens its source line in VS Code.
+
+## Administrator workspace and local mail — 1 December 2026
+
+- [x] Move administrator listing and creation from Settings to the administrator-only Users page.
+- [x] Open administrator creation in the shared modal. Verify draft retention, validation feedback, and list refresh in Chromium.
+- [x] Show the sound alert prompt below the workspace header. Keep its visibility preference separate from sound, and let administrators restore it in Settings.
+- [x] Run the bounded security-mail worker with the local API launcher. Confirm that SMTP accepted the pending administrator verification email.
+
+## Starter administrator first sign-in — 1 December 2026
+
+- [x] Seed a private starter administrator once. Preserve existing accounts and credentials on subsequent seeds.
+- [x] Let the starter administrator begin their own authenticator enrollment on first sign-in. Keep each setup challenge short-lived and consume the first-setup permission when enrollment succeeds.
+- [x] Verify delayed sign-in, policy acceptance, administrator access without email verification, profile and password changes, and reseeding on an isolated database.
+
+## Mobile installation and dialog dismissal — 1 December 2026
+
+- [x] Rename the local checkout folder to `MuniAlert` and update the workspace and public storage junctions.
+- [x] Prevent backdrop and Escape dismissal in shared dialogs and the feature tour.
+- [x] Add public Android and iOS download options and home-screen installation instructions.
+- [x] Pass 16 focused Chromium tests and verify that the manifest and icons load from the development and packaged web builds.
+- [ ] Verify signed native releases, a phone-reachable HTTPS backend, and physical-device installation before publishing their links.
+
 ## Unified identity and local environment ? 24 November 2026
 
 - [x] Use MuniAlert throughout current app labels, policies, source/package names, deployment templates and documentation; preserve historical evidence and required storage migration aliases.

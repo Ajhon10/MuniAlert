@@ -8,6 +8,28 @@ const server = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workspace = createHash('sha256').update(dirname(server).replaceAll('\\', '/').toLowerCase()).digest('hex').slice(0, 16);
 const php = process.platform === 'win32' ? 'C:/php85/php.exe' : (process.env.MUNIALERT_PHP_BINARY || 'php');
 
+export function startLocalSecurityMail() {
+  let timer;
+  let stopped = false;
+
+  function run() {
+    const worker = spawn(php, ['artisan', 'hazard:work-security-mail', '--local', '--quiet'], {
+      cwd: server, stdio: ['ignore', 'ignore', 'inherit'], windowsHide: true,
+    });
+    worker.once('error', error => console.error('Could not start the local security-mail worker:', error.message));
+    worker.once('close', code => {
+      if (code !== 0) console.error('The local security-mail batch failed. Check the API log.');
+      if (!stopped) timer = setTimeout(run, code === 0 ? 10000 : 60000);
+    });
+  }
+
+  run();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
+
 export async function ensureApi() {
   const port = Number(process.env.HAZARD_API_PORT || 8000);
   const url = `http://127.0.0.1:${port}`;
@@ -48,8 +70,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const child = await ensureApi();
     if (child) {
+      const stopMail = startLocalSecurityMail();
       for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => child.kill());
-      child.once('exit', code => { process.exitCode = code ?? 0; });
+      child.once('exit', code => { stopMail(); process.exitCode = code ?? 0; });
     }
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

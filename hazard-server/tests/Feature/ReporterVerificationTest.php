@@ -12,6 +12,7 @@ use App\Services\AccountRecovery;
 use App\Services\UploadScanner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -87,6 +88,35 @@ class ReporterVerificationTest extends TestCase
         User::first()->forceFill(['email' => 'new@example.test'])->save();
         $this->travel(31)->minutes();
         $this->postJson('/api/auth/recovery/consume', ['token' => $token, 'purpose' => 'verify'])->assertUnprocessable();
+    }
+
+    public function test_requesting_another_verification_link_keeps_the_delivered_link_valid_until_one_is_used(): void
+    {
+        Mail::fake();
+        $this->postJson('/api/auth/register', $this->registration())->assertCreated();
+        $challenges = DB::table('security_challenges')->where('purpose', 'verify');
+        $first = (clone $challenges)->first();
+        $firstToken = $first->id.'.'.Crypt::decryptString($first->payload);
+        (new SendSecurityMail($first->id))->handle(app(AccountRecovery::class), app(AccountMfa::class));
+
+        $this->travel(2)->minutes();
+        app(AccountRecovery::class)->request('new@example.test', 'verify');
+        $second = (clone $challenges)->where('id', '!=', $first->id)->first();
+        $secondToken = $second->id.'.'.Crypt::decryptString($second->payload);
+        Mail::assertSent(AccountSecurityLink::class, function (AccountSecurityLink $mail) use ($first) {
+            $expiry = Carbon::parse($first->expires_at)->setTimezone('Asia/Manila')->format('M j, Y, g:i A').' PHT';
+            $mail->assertSeeInHtml('Expires '.$expiry);
+            $mail->assertSeeInText('Expires '.$expiry);
+
+            return $mail->hasTo('new@example.test');
+        });
+
+        $this->postJson('/api/auth/recovery/consume', ['token' => $firstToken, 'purpose' => 'verify'])->assertOk();
+        $this->assertNotNull(User::first()->local_email_verified_at);
+        $this->postJson('/api/auth/recovery/consume', ['token' => $secondToken, 'purpose' => 'verify'])->assertUnprocessable();
+        $this->assertFalse($challenges->where('consumed', false)->exists());
+        (new SendSecurityMail($second->id))->handle(app(AccountRecovery::class), app(AccountMfa::class));
+        Mail::assertSentCount(1);
     }
 
     public function test_unconfigured_mail_never_claims_verification_or_allows_reporting(): void

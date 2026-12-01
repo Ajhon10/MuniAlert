@@ -6,6 +6,7 @@
   ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "dev:inspect": "node scripts/dev.mjs --inspect-components",
     "api": "node hazard-server/scripts/serve.mjs",
     "build": "npm run build -w hazard-client",
     "typecheck": "npm run typecheck -w hazard-client",

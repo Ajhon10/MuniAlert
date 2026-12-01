@@ -55,6 +55,15 @@ test('sign-in and report details share body padding and optional action footers 
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   const auth = page.getByRole('dialog', { name: 'Welcome to your community' });
   await auth.getByRole('button', { name: 'Create an account', exact: true }).click();
+  const fullName = auth.getByLabel('Full name');
+  await fullName.fill('Unsaved example');
+  const box = await auth.boundingBox();
+  expect(box!.x).toBeGreaterThan(0);
+  await page.mouse.click(box!.x / 2, box!.y + box!.height / 2);
+  await page.keyboard.press('Escape');
+  await expect(auth).toBeVisible();
+  await expect(fullName).toHaveValue('Unsaved example');
+  await fullName.clear();
   await fixedChrome(auth);
   await auth.getByRole('button', { name: 'Create your account', exact: true }).click();
   await expect(auth.getByLabel('Full name')).toBeFocused();
@@ -62,7 +71,8 @@ test('sign-in and report details share body padding and optional action footers 
   const body = await auth.locator('.modal-body').boundingBox();
   expect(name!.y).toBeGreaterThanOrEqual(body!.y - 1);
   expect(name!.y + name!.height).toBeLessThanOrEqual(body!.y + body!.height + 1);
-  await auth.getByRole('button', { name: 'Close dialog' }).click();
+  await auth.getByRole('button', { name: 'Close dialog' }).press('Enter');
+  await expect(auth).toHaveCount(0);
   await page.goto('/?demo=1');
   await page.locator('.report-summary').first().click();
   const detail = page.getByRole('dialog', { name: 'Hazard report', exact: true });

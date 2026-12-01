@@ -11,6 +11,7 @@ use App\Services\HazardAchievements;
 use App\Services\SecurityEvents;
 use App\Services\SecuritySessions;
 use App\Support\PasswordInput;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -66,25 +67,62 @@ class CommunityController extends Controller
     public function saveBadge(Request $request, int $badge)
     {
         $this->admin($request);
-        abort_unless(DB::table('badges')->where('id', $badge)->exists(), 404);
-        $data = $request->validate([
-            'name' => 'required|string|min:2|max:80', 'description' => 'required|string|min:5|max:1000',
-            'reward_type' => ['required', Rule::in(['none', 'cash', 'gift'])],
-            'cash_amount' => 'nullable|required_if:reward_type,cash|numeric|min:0|max:1000000',
-            'reward_description' => 'nullable|required_if:reward_type,gift|string|max:255',
-        ]);
-        if ($data['reward_type'] !== 'cash') {
-            $data['cash_amount'] = null;
-        }
-        if ($data['reward_type'] !== 'gift') {
-            $data['reward_description'] = null;
-        }
-        DB::transaction(function () use ($data, $badge, $request) {
-            DB::table('badges')->where('id', $badge)->update([...$data, 'updated_at' => now()]);
+
+        return $this->writeBadge($request, $badge);
+    }
+
+    public function createBadge(Request $request)
+    {
+        $this->admin($request);
+
+        return response()->json($this->writeBadge($request), 201);
+    }
+
+    public function deleteBadge(Request $request, int $badge)
+    {
+        $this->admin($request);
+        DB::transaction(function () use ($badge, $request) {
+            abort_unless(DB::table('badges')->where('id', $badge)->delete(), 404);
             app(SecurityEvents::class)->record('badge_settings_changed', $request->user(), $request);
         });
 
-        return DB::table('badges')->where('id', $badge)->first();
+        return response()->noContent();
+    }
+
+    private function writeBadge(Request $request, ?int $badge = null): object
+    {
+        try {
+            return DB::transaction(function () use ($request, $badge) {
+                $threshold = Rule::unique('badges', 'threshold');
+                if ($badge !== null) {
+                    abort_unless(DB::table('badges')->where('id', $badge)->lockForUpdate()->first(), 404);
+                    $threshold->ignore($badge);
+                }
+                $required = $badge === null ? 'required' : 'sometimes';
+                $data = $request->validate([
+                    'threshold' => [$required, 'integer', 'min:1', 'max:4294967295', $threshold],
+                    'color' => [$required, Rule::in(['bronze', 'silver', 'gold', 'platinum'])],
+                    'name' => 'required|string|min:2|max:80',
+                    'description' => 'required|string|min:5|max:1000',
+                    'reward_type' => ['required', Rule::in(['none', 'cash', 'gift'])],
+                    'cash_amount' => 'nullable|required_if:reward_type,cash|numeric|min:0|max:1000000',
+                    'reward_description' => 'nullable|required_if:reward_type,gift|string|max:255',
+                ], ['threshold.unique' => 'An achievement already uses this report threshold.']);
+                $data['cash_amount'] = $data['reward_type'] === 'cash' ? $data['cash_amount'] : null;
+                $data['reward_description'] = $data['reward_type'] === 'gift' ? $data['reward_description'] : null;
+                $data['updated_at'] = now();
+                if ($badge === null) {
+                    $badge = DB::table('badges')->insertGetId($data + ['created_at' => $data['updated_at']]);
+                } else {
+                    DB::table('badges')->where('id', $badge)->update($data);
+                }
+                app(SecurityEvents::class)->record('badge_settings_changed', $request->user(), $request);
+
+                return DB::table('badges')->where('id', $badge)->first();
+            }, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['threshold' => 'An achievement already uses this report threshold.']);
+        }
     }
 
     public function profile(Request $request)

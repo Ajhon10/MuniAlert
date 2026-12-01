@@ -87,7 +87,9 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
         Route::patch('admin/categories/{category}/routing', [DepartmentController::class, 'routeCategory']);
         Route::post('admin/dashboard-background', [DashboardBackgroundController::class, 'store'])->middleware('throttle:5,1,branding-upload');
         Route::delete('admin/dashboard-background', [DashboardBackgroundController::class, 'destroy']);
-        Route::patch('admin/badges/{badge}', [CommunityController::class, 'saveBadge']);
+        Route::post('admin/badges', [CommunityController::class, 'createBadge']);
+        Route::patch('admin/badges/{badge}', [CommunityController::class, 'saveBadge'])->whereNumber('badge');
+        Route::delete('admin/badges/{badge}', [CommunityController::class, 'deleteBadge'])->whereNumber('badge');
         Route::get('reports/mine', [ReportController::class, 'index'])->name('reports.mine');
         Route::get('admin/reports', [ReportController::class, 'index'])->name('reports.admin');
         Route::get('admin/analytics', [AnalyticsController::class, 'index']);

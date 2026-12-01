@@ -2,22 +2,27 @@ import { reactive, readonly } from 'vue';
 import { notify } from './feedback';
 export type AlertTone = 'auto' | 'chime' | 'pulse' | 'urgent';
 const tones: AlertTone[] = ['auto', 'chime', 'pulse', 'urgent'];
-const state = reactive({ enabled: false, ready: false, volume: 45, patterns: {} as Record<string, AlertTone> });
+const state = reactive({ enabled: false, ready: false, promptHidden: false, volume: 45, patterns: {} as Record<string, AlertTone> });
 export const adminSounds = readonly(state);
 let owner: number | null = null; let context: AudioContext | null = null; let generation = 0; let until = 0;
 const oscillators = new Set<OscillatorNode>();
-function save() { if (owner == null) return; try { localStorage.setItem(`munialert-alert-sound-${owner}`, JSON.stringify({ enabled: state.enabled, volume: state.volume, patterns: state.patterns })); } catch {} }
+function save() { if (owner == null) return; try { localStorage.setItem(`munialert-alert-sound-${owner}`, JSON.stringify({ enabled: state.enabled, promptHidden: state.promptHidden, volume: state.volume, patterns: state.patterns })); } catch {} }
 export function bindAdminSounds(id: number | null) {
   generation++; for (const node of oscillators) { try { node.stop(); } catch {} } oscillators.clear(); until = 0;
-  owner = id; state.enabled = false; state.ready = context?.state === 'running'; state.volume = 45; state.patterns = {};
+  owner = id; state.enabled = false; state.ready = context?.state === 'running'; state.promptHidden = false; state.volume = 45; state.patterns = {};
   if (id == null) return;
-  try { const stored = JSON.parse(localStorage.getItem(`munialert-alert-sound-${id}`) || 'null'); if (typeof stored?.enabled === 'boolean') state.enabled = stored.enabled; if (Number.isInteger(stored?.volume) && stored.volume >= 0 && stored.volume <= 100) state.volume = stored.volume; if (stored?.patterns && typeof stored.patterns === 'object') for (const [key, value] of Object.entries(stored.patterns)) if (tones.includes(value as AlertTone)) state.patterns[key] = value as AlertTone; } catch {}
+  try { const stored = JSON.parse(localStorage.getItem(`munialert-alert-sound-${id}`) || 'null'); if (typeof stored?.enabled === 'boolean') state.enabled = stored.enabled; state.promptHidden = stored?.promptHidden === true; if (Number.isInteger(stored?.volume) && stored.volume >= 0 && stored.volume <= 100) state.volume = stored.volume; if (stored?.patterns && typeof stored.patterns === 'object') for (const [key, value] of Object.entries(stored.patterns)) if (tones.includes(value as AlertTone)) state.patterns[key] = value as AlertTone; } catch {}
 }
 export async function enableAdminSounds() {
   if (owner == null) return;
   const version = generation;
   try { context ||= new AudioContext(); await context.resume(); if (version !== generation) return; state.ready = context.state === 'running'; state.enabled = state.ready; save(); if (!state.ready) notify('Sound is paused by your browser. Try Enable sound again.', 'info'); }
   catch { if (version === generation) { state.ready = false; notify('Sound is unavailable on this device. Report alerts remain in Notifications.', 'info'); } }
+}
+export function setSoundPromptHidden(hidden: boolean) {
+  if (owner == null) return;
+  state.promptHidden = hidden;
+  save();
 }
 export function muteAdminSounds() { state.enabled = false; save(); for (const node of oscillators) { try { node.stop(); } catch {} } oscillators.clear(); until = 0; }
 export function setAlertVolume(value: number) { if (Number.isInteger(value) && value >= 0 && value <= 100) { state.volume = value; if (value === 0) { for (const node of oscillators) { try { node.stop(); } catch {} } oscillators.clear(); until = 0; } save(); } }

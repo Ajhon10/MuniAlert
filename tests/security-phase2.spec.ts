@@ -40,9 +40,9 @@ test('enrollment QR is generated locally and remains usable with large phone tex
   }
 });
 
-test('step-up preserves the pending CMS edit, verifies identity and retries once', async ({ page }) => {
+test('step-up preserves the pending map and hotline changes, verifies identity and retries once', async ({ page }) => {
   await page.goto('/'); await passwordLogin(page); await finishAdminMfa(page);
-  await page.getByRole('button', { name: 'Content management', exact: true }).click();
+  await page.getByRole('button', { name: 'Dynamic settings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Municipal map & emergency hotlines' })).toBeVisible();
   let writes = 0;
   await page.route('**/api/admin/settings', async route => {
@@ -52,7 +52,7 @@ test('step-up preserves the pending CMS edit, verifies identity and retries once
     return route.continue();
   });
   await page.getByRole('button', { name: 'Save map and hotlines', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Publish CMS changes?' }).getByRole('button', { name: 'Publish changes', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Publish map and hotlines?' }).getByRole('button', { name: 'Publish changes', exact: true }).click();
   const proof = page.getByRole('dialog', { name: 'Verify your identity', exact: true });
   await proof.getByLabel('Current password', { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
   await proof.getByRole('button', { name: 'Show current password', exact: true }).click();

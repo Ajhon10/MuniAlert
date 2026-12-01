@@ -8,12 +8,16 @@ use Illuminate\Console\Command;
 
 class WorkSecurityMail extends Command
 {
-    protected $signature = 'hazard:work-security-mail';
+    protected $signature = 'hazard:work-security-mail {--local : Only process mail in the local environment}';
 
     protected $description = 'Run a bounded private security-mail batch without a persistent daemon';
 
     public function handle(AccountMailDelivery $delivery): int
     {
+        if ($this->option('local') && ! app()->environment('local')) {
+            return self::SUCCESS;
+        }
+
         if (! $delivery->available()) {
             $this->info('Security mail is not configured; queued work was retained.');
 

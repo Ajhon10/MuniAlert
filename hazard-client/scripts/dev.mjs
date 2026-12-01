@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workspace = createHash('sha256').update(dirname(root).replaceAll('\\', '/').toLowerCase()).digest('hex').slice(0, 16);
 
-export async function ensureWeb() {
+export async function ensureWeb({ inspectComponents = false } = {}) {
   const port = Number(process.env.HAZARD_WEB_PORT || 5173);
   const apiPort = Number(process.env.HAZARD_API_PORT || 8000);
   const url = `http://127.0.0.1:${port}`;
@@ -16,12 +16,18 @@ export async function ensureWeb() {
   if (existing) {
     if (existing.headers.get('x-munialert-dev') !== workspace || !existing.ok) throw Error(`Port ${port} is occupied by a different server. Stop that server or choose HAZARD_WEB_PORT explicitly.`);
     if (existing.headers.get('x-munialert-api-port') !== String(apiPort)) throw Error(`The existing MuniAlert client proxies to another API port. Restart it with HAZARD_API_PORT=${apiPort}.`);
+    const inspectorRunning = existing.headers.get('x-munialert-vue-inspector') === '1';
+    if (inspectorRunning !== inspectComponents) throw Error('Stop the running MuniAlert dev server before switching between dev and dev:inspect.');
     console.log(`MuniAlert web is already running: ${url}`);
     return null;
   }
   const require = createRequire(import.meta.url);
   const vite = resolve(dirname(require.resolve('vite/package.json')), 'bin/vite.js');
-  const child = spawn(process.execPath, [vite, '--host', '0.0.0.0'], { cwd: root, stdio: 'inherit', env: process.env, windowsHide: true });
+  const args = inspectComponents ? [vite] : [vite, '--host', '0.0.0.0'];
+  const child = spawn(process.execPath, args, {
+    cwd: root, stdio: 'inherit', windowsHide: true,
+    env: { ...process.env, MUNIALERT_VUE_INSPECTOR: inspectComponents ? '1' : '0' },
+  });
   let failure;
   child.on('error', error => { failure = error; });
   try {

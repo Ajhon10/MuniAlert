@@ -4,6 +4,7 @@
 body > .toast-stack { bottom: calc(94px + env(safe-area-inset-bottom)); }
 .assistance-banner { display: flex; gap: 12px; padding: 18px; border: 1px solid #c17b24; border-radius: 14px; color: #663b0b; background: #fff7e8; line-height: 1.6; }
 .admin-sound-banner { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px; border: 1px solid var(--border, #d7e3dc); border-radius: 16px; margin-block-end: 20px; background: #f8fcfa; }
+.admin-sound-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .hotline-edit { flex-wrap: wrap; }
 @media (max-width: 1023px) { .floating-tour-button { bottom: calc(112px + env(safe-area-inset-bottom)); right: max(16px, env(safe-area-inset-right)); } body > .toast-stack { bottom: calc(184px + env(safe-area-inset-bottom)); } .floating-tour-button span { display: none; } .topbar .notification-button { display: inline-flex; } }
 @media print { .floating-tour-button { display: none; } }

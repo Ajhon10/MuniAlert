@@ -31,7 +31,9 @@ class BrowserReporterSeeder extends Seeder
             if (! Str::endsWith($user->email, ['@example.test', '@munialert.test'])) {
                 throw new \RuntimeException('Reporter fixtures require synthetic addresses.');
             }
-            $user->forceFill(['local_email_verified_at' => now()])->save();
+            if ($user->role === 'citizen') {
+                $user->forceFill(['local_email_verified_at' => now()])->save();
+            }
             app(AccountOnboarding::class)->accept($user);
             DB::table('identity_verifications')->updateOrInsert(['user_id' => $user->id], [
                 'id' => (string) Str::uuid(), 'applicant_name' => $user->name, 'document_type' => 'philsys', 'status' => 'approved', 'path' => null,

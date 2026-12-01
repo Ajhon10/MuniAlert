@@ -56,7 +56,7 @@ test('expanding one achievement card leaves its neighboring cards at their origi
 });
 
 test('department management creates offices and changes category routing through shared controls', async ({ page }) => {
-  await login(page, true); await page.getByRole('button', { name: 'Content management', exact: true }).click();
+  await login(page, true); await page.getByRole('button', { name: 'Dynamic settings', exact: true }).click();
   await page.getByRole('button', { name: 'Add department', exact: true }).click();
   const modal = page.getByRole('dialog', { name: 'Add department', exact: true });
   await modal.getByLabel('Office identifier', { exact: true }).fill('synthetic-health');

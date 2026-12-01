@@ -22,7 +22,7 @@ Finally, no conclusion about municipal satisfaction, improved rescue times, acce
 
 1. Finalize the domain and a Hostinger tier meeting PHP, Composer/SSH, MySQL, private-storage and cron requirements; verify actual limits.
 2. Approve the public privacy contact, review authority, assisted alternatives and account/incident/backup retention before real collection.
-3. Seed the initial administrator with private credentials, complete MFA/email/policy setup and test replacement/deletion in Settings. Exercise voluntary ID approval/withdrawal and verify that reporting stays available without the badge.
+3. Seed the initial administrator with private credentials, enroll in MFA on first sign-in and accept the current policies and test replacement/deletion in Settings. Exercise voluntary ID approval/withdrawal and verify that reporting stays available without the badge.
 4. Test mail delivery, HTTPS links, cookies/CORS, private-file denial, scheduler, scanner and isolated restore. Enable optional FCM/R2 only after acceptance.
 5. Conduct approved task-based evaluation with representative roles/devices and report failures/assistance as well as successes.
 6. Build/sign Android and verify camera, GPS, Keystore, push and accessibility on hardware. Maintain versions before store distribution.

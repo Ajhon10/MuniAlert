@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendSecurityMail;
+use App\Mail\AccountSecurityLink;
 use App\Models\User;
 use App\Services\AccountMfa;
 use App\Services\AccountRecovery;
@@ -182,6 +183,43 @@ class AccountSecurityTest extends TestCase
         $user->forceFill(['local_email_verified_at' => now()])->save();
         $this->postJson('/api/auth/recovery', ['email' => $user->email])->assertOk();
         $this->assertSame(0, DB::table('jobs')->count());
+    }
+
+    public function test_operator_reset_proves_the_recorded_admin_mailbox_before_allowing_initial_mfa_enrollment(): void
+    {
+        config(['security.recovery_enabled' => true, 'security.frontend_url' => 'https://municipal.example.test']);
+        Mail::fake();
+        $admin = $this->admin();
+        $admin->forceFill(['mfa_enrollment_until' => null, 'local_email_verified_at' => null])->save();
+        $citizen = User::factory()->create(['local_email_verified_at' => now()]);
+        $confirm = 'Send a one-time reset link to this administrator’s recorded mailbox?';
+
+        $this->postJson('/api/auth/recovery', ['email' => $admin->email, 'operatorReset' => true])->assertOk();
+        $this->artisan('hazard:account-security', ['email' => $citizen->email, '--send-admin-reset' => true])
+            ->expectsConfirmation($confirm, 'yes')->assertFailed();
+        $this->assertDatabaseCount('jobs', 0);
+
+        $this->artisan('hazard:account-security', ['email' => $admin->email, '--send-admin-reset' => true])
+            ->expectsConfirmation($confirm, 'yes')->assertSuccessful();
+        $this->assertNull($admin->fresh()->local_email_verified_at);
+        $this->assertNull($admin->fresh()->mfa_enrollment_until);
+        $this->assertDatabaseCount('jobs', 1);
+        $challenge = DB::table('security_challenges')->where('purpose', 'reset')->first();
+        $proof = Crypt::decryptString($challenge->payload);
+        $job = new SendSecurityMail($challenge->id);
+        $job->handle(app(AccountRecovery::class), app(AccountMfa::class));
+        Mail::assertSent(AccountSecurityLink::class, fn ($mail) => $mail->hasTo($admin->email));
+        $values = ['purpose' => 'reset', 'token' => $challenge->id.'.'.$proof, 'password' => 'new-security-password', 'password_confirmation' => 'new-security-password'];
+        $this->postJson('/api/auth/recovery/consume', [...$values, 'token' => $challenge->id.'.'.str_repeat('x', 64)])->assertUnprocessable();
+        $this->assertNull($admin->fresh()->local_email_verified_at);
+        $this->postJson('/api/auth/recovery/consume', $values)->assertOk();
+        $this->postJson('/api/auth/recovery/consume', $values)->assertUnprocessable();
+        $this->assertNotNull($admin->fresh()->local_email_verified_at);
+        $this->assertTrue($admin->fresh()->mfa_enrollment_until->isFuture());
+        $this->assertFalse($admin->fresh()->mfa_enabled);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'new-security-password'])
+            ->assertOk()->assertJsonPath('enrollment_required', true)->assertJsonMissingPath('token');
     }
 
     public function test_security_events_never_contain_credentials_email_or_incident_payloads(): void

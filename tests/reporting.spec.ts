@@ -89,15 +89,15 @@ test('administrator sees operations controls and publishes municipal CMS changes
   await auth.getByRole('button', { name: 'Sign in', exact: true }).click();
   await finishAdminMfa(page);
   await expect(page.getByRole('heading', { name: /Magandang (umaga|hapon|gabi),/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Content management' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dynamic settings' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Report a hazard' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Content management' }).click();
+  await page.getByRole('button', { name: 'Dynamic settings' }).click();
   await expect(page.getByRole('heading', { name: 'Municipal map & emergency hotlines' })).toBeVisible();
   await page.getByRole('button', { name: 'Add hotline' }).click();
   await page.getByLabel('Service', { exact: true }).fill('Test municipal rescue');
   await page.getByLabel('Phone number').fill('+63 555 0100');
   await page.getByRole('button', { name: 'Save map and hotlines' }).click();
-  await page.getByRole('dialog', { name: 'Publish CMS changes?' }).getByRole('button', { name: 'Publish changes' }).click();
+  await page.getByRole('dialog', { name: 'Publish map and hotlines?' }).getByRole('button', { name: 'Publish changes' }).click();
   await expect(page.getByText('Map and hotlines saved.')).toBeVisible();
   await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Test municipal rescue' })).toHaveCount(0);
