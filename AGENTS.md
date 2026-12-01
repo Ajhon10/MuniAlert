@@ -13,6 +13,8 @@ Read `MEMORY.md`, `TASKS.md`, and `documentation/02-system-architecture.md` befo
 
 ## Mandatory rule before every GitHub push
 
+Create a new working branch for each requested GitHub change and publish that branch. The owner reviews changes before merging them into `main`. This branch-first workflow applies to all future assistant pushes.
+
 **All required tests and checks must pass on the exact project state being pushed.** Run `npm run verify`. Do not push if any check fails, is skipped, cannot run, or has stale results after changes. Fix the issue, rerun the gate, and record the result. Do not bypass the pre-push hook, disable tests, or weaken assertions to obtain a pass.
 
 The user selected one private `Ajhon10/MuniAlert` workspace repository on 9 November 2026. Keep `hazard-client/` and `hazard-server/` as separate applications inside it. The root `.githooks/pre-push` and root CI verify the full workspace, including isolated browser tests and promotional source. Legacy application Git histories are preserved locally in the ignored `.cache/git-history-backups/`. Do not reintroduce embedded repositories. The user has explicitly authorized this initial private publication; collaborator access remains for the owner to configure. Future pushes still require authorization and fresh passing checks.
