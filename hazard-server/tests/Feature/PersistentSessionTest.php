@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -38,6 +39,23 @@ class PersistentSessionTest extends TestCase
         $this->assertTrue($cookie->isHttpOnly());
         $this->assertGreaterThan(now()->addDays(89)->timestamp, $cookie->getExpiresTime());
         $this->assertNotNull($user->fresh()->remember_token);
+    }
+
+    public function test_a_legacy_remember_cookie_cannot_create_a_browser_session_after_device_revocation(): void
+    {
+        config(['sanctum.stateful' => ['localhost']]);
+        $user = $this->citizen();
+        $web = Auth::guard('web');
+        $recaller = $web->getRecallerName();
+        $login = $this->postJson('/auth/login', ['email' => $user->email, 'password' => self::PASSWORD])->assertOk();
+        $remember = $login->getCookie($recaller)->getValue();
+        DB::table('web_device_sessions')->where('user_id', $user->id)->delete();
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+
+        $this->withCredentials()->withCookie($recaller, $remember)
+            ->withHeader('Origin', 'http://localhost')
+            ->getJson('/api/auth/me')->assertUnauthorized()->assertSessionMissing($web->getName());
     }
 
     public function test_mobile_token_survives_long_absence_and_renews_but_expired_tokens_are_rejected(): void
