@@ -180,7 +180,7 @@ New report submissions accept only the 13 barangays in server `config/municipali
 
 ## Phase 2 identity contracts
 
-Administrator password/provider success returns a limited MFA response (`mfa_required`, `enrollment_required`, `challenge_token`, `expires_in`), without `user`/`token`. Approved enrollment also returns a private setup key/otpauth URI. A web social return uses `social_auth=mfa` without a proof in its URL. No administrator credential is issued before factor verification.
+For administrators subject to MFA, a valid email and password return a limited MFA response (`mfa_required`, `enrollment_required`, `challenge_token`, `expires_in`). Approved enrollment also returns a private setup key and otpauth URI. With password-only local setup enabled, the eligible seeded starter receives the usual browser session or native `user` and `token` response. Current policy acceptance still gates municipal access. `/api/security/status` and `/api/admin/accounts` report whether MFA applies to the respective account.
 
 | Method | Path | Access / behavior |
 | --- | --- | --- |

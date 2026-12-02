@@ -21,7 +21,7 @@ class AccountSecurityController extends Controller
     {
         $user = $request->user();
 
-        return ['mfa_enabled' => $user->mfa_enabled, 'mfa_required' => $user->role === 'admin',
+        return ['mfa_enabled' => $user->mfa_enabled, 'mfa_required' => $user->requiresAdministratorMfa(),
             'recovery_codes_remaining' => count($user->mfa_recovery_codes ?? []),
             'email_verified' => $user->local_email_verified_at !== null,
             'recovery_available' => app(AccountRecovery::class)->available(),

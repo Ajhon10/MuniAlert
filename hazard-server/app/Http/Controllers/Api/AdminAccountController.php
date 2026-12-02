@@ -26,6 +26,7 @@ class AdminAccountController extends Controller
         return User::where('role', 'admin')->orderBy('id')->paginate(20)->through(fn ($user) => [
             'id' => $user->id, 'name' => $user->name, 'email' => $user->email,
             'is_active' => $user->is_active, 'mfa_enabled' => $user->mfa_enabled,
+            'mfa_required' => $user->requiresAdministratorMfa(),
             'identity_verified' => app(AccountOnboarding::class)->state($user)['identity_verified'],
         ]);
     }
@@ -55,7 +56,7 @@ class AdminAccountController extends Controller
         $this->authorizeAdmin($request);
         DB::transaction(function () use ($request, $administrator) {
             $user = User::where('role', 'admin')->whereKey($administrator)->lockForUpdate()->firstOrFail();
-            abort_unless($user->is_active && ! $user->mfa_enabled, 409, 'Only an active administrator awaiting MFA setup can receive a new enrollment window.');
+            abort_unless($user->is_active && $user->requiresAdministratorMfa() && ! $user->mfa_enabled, 409, 'Only an active administrator awaiting MFA setup can receive a new enrollment window.');
             $user->forceFill(['mfa_enrollment_until' => now()->addMinutes(15), 'mfa_initial_setup_pending' => false])->save();
             app(SecurityEvents::class)->record('administrator_enrollment_authorized', $user, $request);
             DB::table('admin_account_actions')->insert(['actor_id' => $request->user()->id, 'target_id' => $user->id, 'action' => 'enrollment_authorized', 'created_at' => now()]);

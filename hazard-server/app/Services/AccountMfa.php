@@ -24,7 +24,7 @@ class AccountMfa
     {
         abort_unless($user->is_active, 422, 'Email or password is incorrect.');
         $native ??= $request->is('api/auth/*');
-        if ($user->role !== 'admin' && ! $user->mfa_enabled) {
+        if (! $user->requiresAdministratorMfa() && ! $user->mfa_enabled) {
             return $this->sessions->issue($request, $user, false, $native);
         }
         abort_if(! $user->mfa_enabled && ! $this->enrollmentAuthorized($user), 422, 'Administrator setup needs operator approval. Ask municipal support to authorize a new enrollment window.');

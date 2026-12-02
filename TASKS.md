@@ -1,5 +1,12 @@
 # Phased task tracker
 
+## Local starter sign-in and account handoff — 2 December 2026
+
+- [x] Scope password-only sign-in to the configured local starter and preserve MFA for replacement and production administrators.
+- [x] Verify policy acceptance, password reauthentication, replacement enrollment, starter revocation and idempotent reseeding with isolated feature tests.
+- [x] Initialize a fresh local MySQL schema, archive the previous runtime files and replace the private first-sign-in note.
+- [x] Verify live browser sign-in, session restoration and sign-out while leaving first-time policy acceptance pending. Pass the 138 backend tests and 12 focused Chromium cases.
+
 ## GitHub verification and publishing — 1 December 2026
 
 - [x] Use the locked Playwright release's bundled Chromium and operating system libraries in GitHub Actions.

@@ -52,7 +52,7 @@ class WebDeviceSessions
         }
         $user = User::find($device->user_id);
         if (! $user || ! $user->is_active || $user->security_version !== (int) $device->security_version
-            || ($user->role === 'admin' && (! $user->mfa_enabled || ! $device->mfa_verified_at))) {
+            || ($user->requiresAdministratorMfa() && (! $user->mfa_enabled || ! $device->mfa_verified_at))) {
             return;
         }
         $guard = Auth::guard('web');

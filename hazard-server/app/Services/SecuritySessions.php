@@ -15,7 +15,7 @@ class SecuritySessions
     public function issue(Request $request, User $user, bool $mfa = false, ?bool $native = null): array
     {
         abort_unless($user->is_active, 401, 'Sign-in could not be completed.');
-        abort_if($user->role === 'admin' && (! $mfa || ! $user->mfa_enabled), 403, 'Administrator verification is required.');
+        abort_if($user->requiresAdministratorMfa() && (! $mfa || ! $user->mfa_enabled), 403, 'Administrator verification is required.');
         $native ??= $request->is('api/auth/*');
         if ($native) {
             $credential = $user->createToken('mobile', ['*'], config('hazards.persistent_login') ? null : now()->addDays(config('hazards.session_days')));
@@ -47,19 +47,21 @@ class SecuritySessions
         if (! $user->is_active) {
             return false;
         }
+        $requiresMfa = $user->requiresAdministratorMfa();
         $token = $request->user()?->currentAccessToken();
         if ($token instanceof PersonalAccessToken) {
             $current = PersonalAccessToken::find($token->id);
 
             return $current !== null && (! $current->expires_at || $current->expires_at->isFuture()) && (int) $current->security_version === $user->security_version
-                && ($user->role !== 'admin' || ($user->mfa_enabled && $current->mfa_verified_at));
+                && (! $requiresMfa || ($user->mfa_enabled && $current->mfa_verified_at));
         }
 
         // Legacy citizen sessions with version zero survive this additive release.
         return $request->hasSession() && (! $request->session()->has('security.device_id') || app(WebDeviceSessions::class)->valid($request, $user))
             && (! Auth::guard('web')->viaRemember() || $request->session()->has('security.device_id'))
+            && ($user->role !== 'admin' || $requiresMfa || $request->session()->has('security.device_id'))
             && (int) $request->session()->get('security.version', 0) === $user->security_version
-            && ($user->role !== 'admin' || ($user->mfa_enabled && $request->session()->get('security.mfa_at')));
+            && (! $requiresMfa || ($user->mfa_enabled && $request->session()->get('security.mfa_at')));
     }
 
     public function recent(Request $request): bool

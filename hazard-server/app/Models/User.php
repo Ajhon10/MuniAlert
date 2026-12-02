@@ -55,6 +55,18 @@ class User extends Authenticatable
         return $this->mfa_confirmed_at !== null && $this->mfa_secret !== null;
     }
 
+    public function requiresAdministratorMfa(): bool
+    {
+        return $this->role === 'admin' && ! (
+            app()->environment('local')
+            && config('initial_accounts.local_password_only') === true
+            && $this->mfa_initial_setup_pending
+            && ! $this->mfa_enabled
+            && str_ends_with($this->email, '.test')
+            && $this->email === strtolower(trim((string) config('initial_accounts.email')))
+        );
+    }
+
     public function getHasPasswordAttribute(): bool
     {
         return (bool) ($this->attributes['password_enabled'] ?? true);

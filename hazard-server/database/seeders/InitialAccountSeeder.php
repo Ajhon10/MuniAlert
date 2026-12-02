@@ -37,7 +37,9 @@ class InitialAccountSeeder extends Seeder
             $user->role = 'admin';
             $user->mfa_initial_setup_pending = true;
             $user->save();
-            $this->command?->info('Initial administrator created. On first sign-in, set up your authenticator, then accept the current policies.');
+            $this->command?->info($user->requiresAdministratorMfa()
+                ? 'Initial administrator created. On first sign-in, set up your authenticator, then accept the current policies.'
+                : 'Local administrator created. Sign in with the configured email and password, then accept the current policies.');
         });
     }
 }
