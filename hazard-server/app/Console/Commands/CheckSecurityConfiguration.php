@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\User;
 use App\Services\AccountOnboarding;
 use App\Services\AccountRecovery;
+use App\Services\UploadScanner;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 
@@ -55,7 +56,7 @@ class CheckSecurityConfiguration extends Command
                 ['csp_build', 'Built web policy forbids inline/evaluated scripts and framing', is_string($policy) && str_contains($policy, "script-src 'self';") && str_contains($policy, "frame-ancestors 'none'") && ! str_contains($policy, 'unsafe-eval')],
                 ['security_mail', 'Verified-email recovery has a real configured mail transport', app(AccountRecovery::class)->available()],
                 ['reporter_verification', 'Reporter verification schema and public operator privacy contact configured', $reporterSchema && app(AccountOnboarding::class)->configured()],
-                ['upload_scanner', 'Private upload scanner selected; service acceptance remains separate', config('security.scan_uploads') === true],
+                ['upload_scanner', 'Upload scanner enabled with loopback or a verified TLS configuration', config('security.scan_uploads') === true && app(UploadScanner::class)->configured()],
                 ['event_retention', 'Bounded security event retention configured', config('security.event_retention_days') >= 1 && config('security.event_retention_days') <= 90],
             ];
         }

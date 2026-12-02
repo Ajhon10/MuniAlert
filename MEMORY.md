@@ -1,5 +1,15 @@
 # Persistent project memory
 
+## Hostinger upload security and collaborator reset — 2 December 2026
+
+Production image uploads return 503 when malware scanning is off or unavailable. ClamAV accepts raw TCP on numeric loopback and remote traffic through a verified TLS gateway with a client certificate and key. The verified resident duplicate lookup uses POST with coordinates in the request body and omits candidate distances. Host verification is pending. Collaborators can switch to a new empty local MySQL schema and seed their own starter administrator while keeping the prior schema and key for rollback. See [fresh local database setup](documentation/COLLABORATOR_QUICKSTART.md#replace-an-old-local-database-with-fresh-data) and [Hostinger upload setup](documentation/HOSTINGER_WEB_CLOUD.md#upload-scanner-and-private-r2).
+
+## Local starter sign-in — 2 December 2026
+
+`INITIAL_ADMIN_LOCAL_PASSWORD_ONLY=true` enables email and password sign-in for the seeded initial setup account in `APP_ENV=local` when it matches the configured `.test` address. Current policy acceptance and recent authentication still apply to administrator management. Replacement and production administrators continue to enroll in MFA. Users supports the handoff through a replacement account that signs in, accepts the current policies and deletes the starter. Soft deletion revokes the starter's credentials and seeding preserves the handoff. See [initial-account setup](documentation/TEST_ACCOUNTS.md).
+
+The local app now uses the fresh `municipal_hazards_local_20261202` schema with one starter administrator and zero reports. The previous `municipal_hazards` schema and ignored `.cache/local-reset-2026-12-02/` storage archive can support rollback. The owner-protected sign-in note and ignored environment hold the matching local credential. Live Chromium verified sign-in, device restoration, pending policy acceptance and sign-out. All 138 backend tests and 12 focused Chromium cases passed.
+
 ## Administrator email verification — 1 December 2026
 
 The administrator role requires an active account, current policy acceptance and MFA for municipal access. Email verification is optional for that role and still enables email-based password recovery for eligible addresses. Community members still must verify email and accept current policies before reporting, confirming a report or submitting an optional ID. Administrator ID submission and review use the same account readiness rule as municipal access. Existing policy acceptances, verification timestamps and recovery requirements are retained.

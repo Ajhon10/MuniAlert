@@ -71,6 +71,33 @@ class UploadSecurityTest extends TestCase
         $this->assertCount(0, Storage::disk('evidence')->allFiles());
     }
 
+    public function test_disabling_scanning_in_production_keeps_uploads_closed(): void
+    {
+        $this->app->detectEnvironment(fn () => 'production');
+        config(['security.scan_uploads' => false]);
+        $this->mock(UploadScanner::class)->shouldNotReceive('scan');
+
+        try {
+            app(PhotoStorage::class)->store(UploadedFile::fake()->image('synthetic.png'));
+            $this->fail('Production must require scanning.');
+        } catch (HttpException $e) {
+            $this->assertSame(503, $e->getStatusCode());
+        }
+        $this->assertCount(0, Storage::disk('evidence')->allFiles());
+    }
+
+    public function test_remote_scanner_requires_client_authentication_and_a_trusted_ca(): void
+    {
+        $scanner = app(UploadScanner::class);
+        config(['security.clamav_tls' => false, 'security.clamav_host' => '127.0.0.1', 'security.clamav_port' => 3310]);
+        $this->assertTrue($scanner->configured());
+        config(['security.clamav_host' => 'scanner.example.test']);
+        $this->assertFalse($scanner->configured());
+        $this->assertSame('unavailable', $scanner->scan('synthetic bytes'));
+        config(['security.clamav_tls' => true, 'security.clamav_tls_ca' => null, 'security.clamav_tls_cert' => null, 'security.clamav_tls_key' => null]);
+        $this->assertFalse($scanner->configured());
+    }
+
     public function test_clamav_response_parser_rejects_errors_and_oversized_input(): void
     {
         $scanner = new class extends UploadScanner

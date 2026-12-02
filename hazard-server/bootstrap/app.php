@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\IgnoreLegacyRememberCookie;
 use App\Http\Middleware\RestoreDeviceLogin;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -17,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->prepend(SecurityHeaders::class);
+        $middleware->prepend([SecurityHeaders::class, IgnoreLegacyRememberCookie::class]);
         $middleware->statefulApi();
         $middleware->appendToGroup('web', RestoreDeviceLogin::class);
         $middleware->appendToGroup('api', RestoreDeviceLogin::class);

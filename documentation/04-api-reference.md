@@ -38,7 +38,7 @@ All API/authentication responses now use private/no-store caching and baseline s
 | GET | `/api/reports/{report}/photos/{photo}` | Owner/admin | Authorized WebP bytes; private/no-store; scoped photo ID |
 | POST | `/api/reports/{report}/resolution-photos` | Administrator | One to three private resolution uploads; three total per report |
 | GET | `/api/reports` | Public | Only fact-checked, accepted reports with safe public fields |
-| GET | `/api/reports/nearby` | Public | Only accepted active duplicate candidates |
+| POST | `/api/reports/nearby` | Verified resident | Looks up up to five accepted active duplicate candidates using JSON request coordinates |
 | GET | `/api/settings` | Public | Municipal map center/zoom and emergency hotlines |
 | GET | `/api/badges` | Public | Badge definitions and reward descriptions |
 | GET | `/api/news` | Public | Explicitly published fact-checked news, 20 per page; optional `report` UUID |
@@ -119,6 +119,8 @@ For `manual`, omit all GPS fields. For `gps` or `gps_adjusted`, provide the comp
 
 Successful creation returns HTTP 201 with a unique reference, the submitted status and authenticated photo API paths (not public object URLs). The client does not claim success until the API responds successfully. A nearby-check failure does not silently bypass the duplicate check in the supplied frontend.
 
+The duplicate lookup accepts `category`, `latitude`, and `longitude` in the JSON body and requires verified resident email and current policy acceptance. It returns candidate IDs, reference numbers and reviewed or generic titles. Distance and private coordinates stay on the server. Update web and native clients together when replacing the former GET route.
+
 ## Administrator update
 
 ```json
@@ -180,7 +182,7 @@ New report submissions accept only the 13 barangays in server `config/municipali
 
 ## Phase 2 identity contracts
 
-Administrator password/provider success returns a limited MFA response (`mfa_required`, `enrollment_required`, `challenge_token`, `expires_in`), without `user`/`token`. Approved enrollment also returns a private setup key/otpauth URI. A web social return uses `social_auth=mfa` without a proof in its URL. No administrator credential is issued before factor verification.
+For administrators subject to MFA, a valid email and password return a limited MFA response (`mfa_required`, `enrollment_required`, `challenge_token`, `expires_in`). Approved enrollment also returns a private setup key and otpauth URI. With password-only local setup enabled, the eligible seeded starter receives the usual browser session or native `user` and `token` response. Current policy acceptance still gates municipal access. `/api/security/status` and `/api/admin/accounts` report whether MFA applies to the respective account.
 
 | Method | Path | Access / behavior |
 | --- | --- | --- |
@@ -197,7 +199,7 @@ Administrator password/provider success returns a limited MFA response (`mfa_req
 
 Code/proof errors return generic 422; expired/revoked/suspended or insufficient administrator credentials return 401. A sensitive write requiring fresh verification returns 428 with `reauthentication_required`, `password_required` and `mfa_required` before changing data. The client verifies then retries once. Each TOTP step and recovery code is single-use. Setup requires a separately approved operator window. Generic recovery does not auto-login or remove MFA. Admin settings/report/evidence writes also record redacted security events.
 
-If scanner integration is enabled, infected images return 422 and scanner outages return 503 before accepted evidence storage. Direct web HTML receives enforced CSP; directly served static files need the emitted host headers. See [the complete implementation/limits](SECURITY_PHASE_2_2026-11-10.md).
+Production requires malware scanning for image writes. Infected images return 422. A disabled or unavailable production scanner returns 503 before evidence is accepted. Direct web HTML receives enforced CSP, and static files use the emitted host headers. See [Hostinger security activation](HOSTINGER_WEB_CLOUD.md#upload-scanner-and-private-r2).
 
 ## Approved dashboard background
 

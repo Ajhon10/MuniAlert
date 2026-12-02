@@ -78,13 +78,58 @@ class InitialAccountSeederTest extends TestCase
     public function test_production_seed_accepts_private_initial_credentials_and_is_idempotent(): void
     {
         $this->app->detectEnvironment(fn () => 'production');
-        config(['initial_accounts.name' => 'Municipal Operator', 'initial_accounts.email' => 'operator@municipality.gov.ph', 'initial_accounts.password' => 'synthetic-private-password']);
+        config(['initial_accounts.name' => 'Municipal Operator', 'initial_accounts.email' => 'operator@municipality.gov.ph',
+            'initial_accounts.password' => 'synthetic-private-password', 'initial_accounts.local_password_only' => true]);
         app(DatabaseSeeder::class)->run();
-        $before = User::sole()->getRawOriginal();
+        $user = User::sole();
+        $before = $user->getRawOriginal();
+        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'synthetic-private-password'])
+            ->assertOk()->assertJsonPath('enrollment_required', true)->assertJsonMissingPath('token');
         config(['initial_accounts.password' => 'changed-private-password']);
         app(DatabaseSeeder::class)->run();
         $this->assertSame($before, User::sole()->getRawOriginal());
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_password_only_local_starter_can_hand_off_to_an_mfa_protected_replacement(): void
+    {
+        $this->app->detectEnvironment(fn () => 'local');
+        config(['initial_accounts.password' => 'synthetic-starter-password', 'initial_accounts.local_password_only' => true]);
+        app(DatabaseSeeder::class)->run();
+        $starter = User::sole();
+        $credentials = ['email' => $starter->email, 'password' => 'synthetic-starter-password'];
+        $this->postJson('/api/auth/login', array_replace($credentials, ['password' => 'incorrect']))->assertUnprocessable();
+        $session = $this->postJson('/api/auth/login', $credentials)->assertOk()
+            ->assertJsonPath('user.mfa_enabled', false)->assertJsonMissingPath('challenge_token')->json();
+
+        $policies = ['accepted' => true, 'version' => config('onboarding.policy_version')];
+        $this->withToken($session['token'])->getJson('/api/admin/accounts')->assertForbidden();
+        $this->postJson('/api/account/policies', $policies)->assertOk();
+        $this->getJson('/api/security/status')->assertOk()->assertJsonPath('mfa_required', false);
+        $this->getJson('/api/admin/accounts')->assertOk()->assertJsonPath('data.0.mfa_required', false);
+        $this->deleteJson('/api/admin/accounts/'.$starter->id)->assertConflict();
+        $this->travel(config('security.reauth_minutes') + 1)->minutes();
+        $replacement = ['name' => 'Replacement Admin', 'email' => 'replacement@munialert.test', 'password' => 'synthetic-replacement-password'];
+        $this->postJson('/api/admin/accounts', $replacement)->assertStatus(428)->assertJsonPath('mfa_required', false);
+        $this->postJson('/api/security/reauthenticate', ['password' => $credentials['password']])->assertOk();
+        $this->postJson('/api/admin/accounts', $replacement)->assertCreated();
+
+        config(['initial_accounts.local_password_only' => false]);
+        $this->getJson('/api/auth/me')->assertUnauthorized();
+        config(['initial_accounts.local_password_only' => true]);
+        $this->app['auth']->forgetGuards();
+        $setup = $this->withoutToken()->postJson('/api/auth/login', $replacement)->assertOk()
+            ->assertJsonPath('enrollment_required', true)->assertJsonMissingPath('token')->json();
+        $code = (new Google2FA)->oathTotp($setup['secret'], intdiv(now()->timestamp, 30));
+        $replacementSession = $this->postJson('/api/auth/mfa/verify', ['challenge_token' => $setup['challenge_token'], 'code' => $code])->assertOk()->json();
+        $this->withToken($replacementSession['token'])->postJson('/api/account/policies', $policies)->assertOk();
+        $this->deleteJson('/api/admin/accounts/'.$starter->id)->assertOk();
+        $this->assertSoftDeleted($starter);
+        $this->app['auth']->forgetGuards();
+        $this->withToken($session['token'])->getJson('/api/auth/me')->assertUnauthorized();
+        $this->withoutToken()->postJson('/api/auth/login', $credentials)->assertUnprocessable();
+        app(DatabaseSeeder::class)->run();
+        $this->assertSame($replacement['email'], User::sole()->email);
     }
 
     public function test_production_sample_email_and_invalid_password_are_rejected_without_partial_writes(): void

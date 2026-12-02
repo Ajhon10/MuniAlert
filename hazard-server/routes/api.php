@@ -48,7 +48,6 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
     Route::post('auth/recovery/consume', [AccountRecoveryController::class, 'consume'])->middleware('throttle:10,1,recovery-consume');
     Route::post('auth/recovery/code', [AccountRecoveryController::class, 'codeReset'])->middleware('throttle:5,1,recovery-code');
     Route::get('stats', [ReportController::class, 'stats']);
-    Route::get('reports/nearby', [ReportController::class, 'nearby']);
     Route::get('reports', [ReportController::class, 'index']);
     Route::get('settings', [CommunityController::class, 'settings']);
     Route::get('dashboard-background/{id}', [DashboardBackgroundController::class, 'show'])->whereUuid('id');
@@ -100,7 +99,8 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
         Route::post('admin/reports/{report}/post', [ReportPublicationController::class, 'store'])->name('reports.publish');
         Route::delete('admin/reports/{report}/post', [ReportPublicationController::class, 'destroy'])->name('reports.unpublish');
         Route::post('reports', [ReportController::class, 'store'])->middleware([RequireVerifiedReporter::class, 'throttle:10,1,report-submit'])->name('reports.store');
-        Route::get('reports/{report}', [ReportController::class, 'show'])->name('reports.show');
+        Route::post('reports/nearby', [ReportController::class, 'nearby'])->middleware([RequireVerifiedReporter::class, 'throttle:10,1,report-nearby']);
+        Route::get('reports/{report}', [ReportController::class, 'show'])->whereUuid('report')->name('reports.show');
         Route::patch('reports/{report}', [ReportController::class, 'update'])->name('reports.update');
         Route::get('reports/{report}/photos/{photo}', [EvidenceController::class, 'show']);
         Route::post('reports/{report}/resolution-photos', [EvidenceController::class, 'store'])->middleware('throttle:10,1,resolution-upload');

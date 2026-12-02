@@ -9,7 +9,7 @@ import Modal from './Modal.vue';
 import VerifiedIdentityBadge from './VerifiedIdentityBadge.vue';
 import { api } from '../services/api';
 import { notify, useFeedback } from '../services/feedback';
-type Administrator = { id: number; name: string; email: string; is_active: boolean; mfa_enabled: boolean; identity_verified: boolean };
+type Administrator = { id: number; name: string; email: string; is_active: boolean; mfa_enabled: boolean; mfa_required: boolean; identity_verified: boolean };
 defineProps<{ accountId: number }>();
 const rows = ref<Administrator[]>([]); const page = ref(1); const lastPage = ref(1);
 const creating = ref(false);
@@ -46,6 +46,11 @@ async function create() {
 }
 async function enroll(row: Administrator) { busy.value = true; error.value = ''; try { const result = await api<{message: string}>(`/api/admin/accounts/${row.id}/enrollment`, { method: 'POST' }); notify(result.message, 'info'); } catch (e) { error.value = (e as Error).message; } finally { busy.value = false; } }
 async function remove() { if (!selected.value || busy.value) return; busy.value = true; error.value = ''; try { const result = await api<{message: string}>(`/api/admin/accounts/${selected.value.id}`, { method: 'DELETE' }); selected.value = undefined; notify(result.message); page.value = 1; await load(); } catch (e) { error.value = (e as Error).message; } finally { busy.value = false; } }
+function setupStatus(row: Administrator) {
+  if (!row.is_active) return 'Inactive';
+  if (row.mfa_enabled) return 'MFA enabled';
+  return row.mfa_required ? 'MFA setup pending' : 'Password only (local setup)';
+}
 </script>
 <template>
   <section class="cms-card admin-accounts" aria-label="Administrator accounts">
@@ -53,7 +58,7 @@ async function remove() { if (!selected.value || busy.value) return; busy.value 
       <h2>Administrator accounts</h2>
       <button class="button primary" type="button" aria-haspopup="dialog" :disabled="busy" @click="creating = true; error = ''">Create administrator</button>
     </header>
-    <DataTable :rows="rows" :columns="[{label: 'Administrator'}, {label: 'Setup'}, {label: 'Actions'}]"><template #row="{ row }"><td><strong class="admin-name">{{ row.name }} <VerifiedIdentityBadge v-if="row.identity_verified" /></strong><p>{{ row.email }}</p></td><td>{{ row.is_active ? (row.mfa_enabled ? 'MFA enabled' : 'MFA setup pending') : 'Inactive' }}</td><td><div class="admin-actions"><button v-if="row.is_active && !row.mfa_enabled" class="button secondary" :disabled="busy" @click="enroll(row)">Allow MFA setup</button><button v-if="row.id !== accountId" class="button secondary" :disabled="busy" @click="selected = row; error = ''">Delete {{ row.name }}</button><span v-else>Current account</span></div></td></template></DataTable>
+    <DataTable :rows="rows" :columns="[{label: 'Administrator'}, {label: 'Setup'}, {label: 'Actions'}]"><template #row="{ row }"><td><strong class="admin-name">{{ row.name }} <VerifiedIdentityBadge v-if="row.identity_verified" /></strong><p>{{ row.email }}</p></td><td>{{ setupStatus(row) }}</td><td><div class="admin-actions"><button v-if="row.is_active && row.mfa_required && !row.mfa_enabled" class="button secondary" :disabled="busy" @click="enroll(row)">Allow MFA setup</button><button v-if="row.id !== accountId" class="button secondary" :disabled="busy" @click="selected = row; error = ''">Delete {{ row.name }}</button><span v-else>Current account</span></div></td></template></DataTable>
     <p v-if="!rows.length" role="status">No administrator accounts loaded.</p><div v-if="lastPage > 1" class="pagination"><button class="button secondary" :disabled="page <= 1 || busy" @click="page--; load()">Previous</button><span>{{ page }} / {{ lastPage }}</span><button class="button secondary" :disabled="page >= lastPage || busy" @click="page++; load()">Next</button></div>
   </section><ConfirmDialog v-if="selected" title="Delete administrator?" :message="`Remove sign-in access for ${selected.name}? Municipal action history will be retained. You cannot delete your current account or the last active administrator.`" danger confirm-label="Delete administrator" :busy="busy" :error="error" @confirm="remove" @close="selected = undefined" />
   <Modal v-if="creating" title="Create administrator" @close="!busy && closeCreation()">

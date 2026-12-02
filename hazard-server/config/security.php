@@ -12,5 +12,9 @@ return [
     'scan_uploads' => (bool) env('SECURITY_SCAN_UPLOADS', false),
     'clamav_host' => env('CLAMAV_HOST', '127.0.0.1'),
     'clamav_port' => (int) env('CLAMAV_PORT', 3310),
+    'clamav_tls' => (bool) env('CLAMAV_TLS', false),
+    'clamav_tls_ca' => env('CLAMAV_TLS_CA'),
+    'clamav_tls_cert' => env('CLAMAV_TLS_CERT'),
+    'clamav_tls_key' => env('CLAMAV_TLS_KEY'),
     'scanner_timeout' => min(10, max(1, (int) env('CLAMAV_TIMEOUT', 3))),
 ];

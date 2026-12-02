@@ -13,6 +13,7 @@ use App\Support\PasswordInput;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -73,7 +74,9 @@ class AuthController extends Controller
         }
         if ($request->hasSession()) {
             app(WebDeviceSessions::class)->revokeCurrent($request);
-            Auth::guard('web')->logoutCurrentDevice();
+            $web = Auth::guard('web');
+            $web->logoutCurrentDevice();
+            Cookie::queue(Cookie::forget($web->getRecallerName()));
             $request->session()->invalidate();
             $request->session()->regenerateToken();
         }
