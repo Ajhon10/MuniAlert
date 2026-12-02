@@ -33,6 +33,8 @@ jobs:
         env:
           ONNXRUNTIME_NODE_INSTALL_CUDA: skip
       - run: composer --working-dir=hazard-server install --prefer-dist --no-interaction
+      - name: Prepare empty Laravel environment for tests
+        run: touch hazard-server/.env
       - name: Check bundled Chromium
         run: node --input-type=module -e "import { chromium } from '@playwright/test'; const browser = await chromium.launch(); await browser.close();"
       - run: npm run verify

@@ -1,7 +1,8 @@
 import { test, expect, accountOption, navigateWorkspace } from './fixtures';
 
 test('dashboard greets in Philippine time and keeps municipality context out of the sidebar', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-11-16T02:29:34Z') });
+  await page.clock.install({ time: new Date('2026-11-16T02:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-16T02:29:34Z'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/?demo=1');
   await expect(page.locator('h1')).toHaveText('Magandang umaga, ka-bayan!');
@@ -11,8 +12,8 @@ test('dashboard greets in Philippine time and keeps municipality context out of 
   await expect(page.locator('.community-visibility-note')).toHaveCount(0);
   const clock = page.locator('.topbar .ph-clock');
   await expect(clock).toHaveText('Mon, Nov 16, 10:29:34 AM PHT');
-  await page.clock.fastForward(1000);
-  await expect(clock).toContainText('10:29:35 AM');
+  await page.clock.runFor(1000);
+  await expect(clock).toHaveText('Mon, Nov 16, 10:29:35 AM PHT');
   await page.clock.setSystemTime(new Date('2026-11-16T07:00:00Z'));
   await page.clock.runFor(1000);
   await expect(page.locator('h1')).toHaveText('Magandang hapon, ka-bayan!');
