@@ -68,7 +68,7 @@ class InterviewAlignmentTest extends TestCase
             ->assertDontSee('Private eyewitness')->assertDontSee('Private exact house');
         $this->getJson('/api/reports?search=eyewitness')->assertJsonCount(0, 'data');
         $this->getJson('/api/reports?search=Private%20accident')->assertJsonCount(0, 'data');
-        $this->getJson('/api/reports/nearby?category=accident&latitude=14.5995&longitude=120.9842')->assertOk()->assertDontSee('Private accident');
+        $this->postJson('/api/reports/nearby', ['category' => 'accident', 'latitude' => 14.5995, 'longitude' => 120.9842])->assertUnauthorized()->assertDontSee('Private accident');
         $this->authenticateUser($this->admin());
         $this->getJson('/api/news')->assertOk()->assertJsonCount(0, 'data.0.report.photos')->assertJsonMissingPath('data.0.report.gps_latitude')->assertDontSee('Private eyewitness');
         $this->getJson('/api/admin/reports')->assertOk()->assertJsonPath('data.0.title', $report->title)->assertJsonPath('data.0.injuries', 'yes');

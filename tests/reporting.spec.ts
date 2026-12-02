@@ -43,9 +43,12 @@ test('citizen registers, reports a compressed photo and confirmed manual locatio
   await page.getByRole('button', { name: 'Confirm location', exact: true }).click(); await expect(page.getByRole('button', { name: 'Location confirmed', exact: true })).toBeVisible();
   await page.getByLabel('Barangay', { exact: true }).selectOption('Anambongan'); await page.getByLabel('Street or landmark').fill('Riverside Road');
   await page.getByLabel('Report title').fill('Fallen tree near the school gate'); await page.getByLabel('Description', { exact: true }).fill('A large fallen tree is blocking the road next to the school gate.');
-  const nearbyResponse = page.waitForResponse(response => response.url().includes('/api/reports/nearby?') && response.request().method() === 'GET');
+  const nearbyResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/reports/nearby' && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Submit hazard report' }).click();
-  const neighbors = await (await nearbyResponse).json();
+  const lookup = await nearbyResponse;
+  expect(lookup.ok()).toBe(true);
+  expect(new URL(lookup.url()).search).toBe('');
+  const neighbors = await lookup.json();
   expect(Array.isArray(neighbors)).toBe(true);
   if (neighbors.length) {
     await expect(page.getByRole('heading', { name: 'Similar hazards nearby' })).toBeVisible();

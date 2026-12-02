@@ -57,7 +57,7 @@ test('emergency-first hotlines search and distance sorting remain usable at 200 
   await form.getByRole('button', { name: 'Confirm location', exact: true }).click();
   await form.getByLabel('Barangay', { exact: true }).selectOption('Anambongan'); await form.getByLabel('Street or landmark', { exact: true }).fill('Synthetic Road');
   await form.getByLabel('Report title', { exact: true }).fill('Synthetic accident needing assistance'); await form.getByLabel('Description', { exact: true }).fill('Synthetic incident submitted to check the emergency assistance flag.');
-  const nearby = page.waitForResponse(response => response.url().includes('/api/reports/nearby?'));
+  const nearby = page.waitForResponse(response => new URL(response.url()).pathname === '/api/reports/nearby' && response.request().method() === 'POST');
   await form.getByRole('button', { name: 'Submit hazard report', exact: true }).click();
   if ((await (await nearby).json()).length) { await form.getByRole('checkbox', { name: 'This is a different hazard; submit a new report.', exact: true }).check(); await form.getByRole('button', { name: 'Submit hazard report', exact: true }).click(); }
   const submitted = page.waitForResponse(response => new URL(response.url()).pathname === '/api/reports' && response.request().method() === 'POST');

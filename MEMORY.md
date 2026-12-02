@@ -1,5 +1,9 @@
 # Persistent project memory
 
+## Hostinger upload security and collaborator reset — 2 December 2026
+
+Production image uploads return 503 when malware scanning is off or unavailable. ClamAV accepts raw TCP on numeric loopback and remote traffic through a verified TLS gateway with a client certificate and key. The verified resident duplicate lookup uses POST with coordinates in the request body and omits candidate distances. Host verification is pending. Collaborators can switch to a new empty local MySQL schema and seed their own starter administrator while keeping the prior schema and key for rollback. See [fresh local database setup](documentation/COLLABORATOR_QUICKSTART.md#replace-an-old-local-database-with-fresh-data) and [Hostinger upload setup](documentation/HOSTINGER_WEB_CLOUD.md#upload-scanner-and-private-r2).
+
 ## Local starter sign-in — 2 December 2026
 
 `INITIAL_ADMIN_LOCAL_PASSWORD_ONLY=true` enables email and password sign-in for the seeded initial setup account in `APP_ENV=local` when it matches the configured `.test` address. Current policy acceptance and recent authentication still apply to administrator management. Replacement and production administrators continue to enroll in MFA. Users supports the handoff through a replacement account that signs in, accepts the current policies and deletes the starter. Soft deletion revokes the starter's credentials and seeding preserves the handoff. See [initial-account setup](documentation/TEST_ACCOUNTS.md).

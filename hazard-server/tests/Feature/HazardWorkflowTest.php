@@ -126,8 +126,9 @@ class HazardWorkflowTest extends TestCase
         $this->report($owner, ['status' => 'verified', 'fact_checked_at' => now(), 'selected_latitude' => 15.0]);
         $this->report($owner, ['status' => 'verified', 'fact_checked_at' => now(), 'category_id' => 'flood']);
         $this->report($owner, ['status' => 'resolved', 'fact_checked_at' => now()]);
-        $this->getJson('/api/reports/nearby?category=tree&latitude=14.5995&longitude=120.9842')->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $near->id);
         $this->authenticateUser($this->citizen());
+        $this->postJson('/api/reports/nearby', ['category' => 'tree', 'latitude' => 14.5995, 'longitude' => 120.9842])
+            ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $near->id);
         $this->postJson('/api/reports/'.$near->id.'/confirm')->assertOk();
         $this->postJson('/api/reports/'.$near->id.'/confirm')->assertOk();
         $this->assertDatabaseCount('report_confirmations', 1);

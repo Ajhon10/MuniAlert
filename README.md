@@ -1,6 +1,6 @@
 # MuniAlert — Municipal Hazard Reporting
 
-**Current handoff (24 November, revision 3):** email/password login only; old demo accounts and Google/Facebook authentication are removed. Email/current policies remain required; one government ID is optional for both roles and earns a blue verified profile badge. Deployment seeding creates a privately configured starter administrator; Settings manages later admins. See [initial-account setup](documentation/TEST_ACCOUNTS.md), [Hostinger checklist](documentation/HOSTINGER_WEB_CLOUD.md), [editable capstone](documentation/capstone/MUNIALERT-CAPSTONE.docx) and [PDF](documentation/capstone/MUNIALERT-CAPSTONE.pdf).
+MuniAlert uses email and password sign-in. Production administrators enroll in MFA, and both roles accept the current policies. Residents verify email before submitting reports. Government ID is optional. The standard seed creates a configured starter administrator, and **Users** manages replacement administrators. See [initial-account setup](documentation/TEST_ACCOUNTS.md), [Hostinger checklist](documentation/HOSTINGER_WEB_CLOUD.md) and [editable capstone](documentation/capstone/MUNIALERT-CAPSTONE.docx).
 
 [Emergency-first reports, actionable notifications, hazard sounds and private image review](documentation/EMERGENCY_NOTIFICATIONS_IMAGE_REVIEW_2026-11-11.md) records the current workflow; real contacts and a local classifier need configuration.
 
@@ -13,6 +13,7 @@ Public source repository: **[Ajhon10/MuniAlert](https://github.com/Ajhon10/MuniA
 | What you want to test | Start here |
 | --- | --- |
 | Website on your PC | [First-time setup](documentation/COLLABORATOR_QUICKSTART.md) |
+| Website still showing old local data | [Switch to a fresh local database](documentation/COLLABORATOR_QUICKSTART.md#replace-an-old-local-database-with-fresh-data) |
 | Website on your Android phone | Start the PC services, then [USB Chrome port forwarding](documentation/ANDROID_TESTING.md#2-connect-android-chrome-over-usb--recommended-first-test) |
 | Installed Android app | [Native build/setup](documentation/ANDROID_TESTING.md#4-installed-capacitor-app); requires a reachable HTTPS backend |
 | Android phone only / shared remote test | Ask the owner for a running HTTPS test URL, or the configured APK plus backend/test accounts |
@@ -45,19 +46,16 @@ composer --working-dir=hazard-server check-platform-reqs
 
 Get **MySQL Workbench → Test Connection** working first with your own PC's MySQL account/password. This is separate from a MuniAlert website/admin password; `.env.example` does not supply a MySQL password. Follow [the Workbench connection, Access denied and database setup steps](documentation/COLLABORATOR_QUICKSTART.md#4-connect-mysql-and-create-a-new-development-database) to create an empty `municipal_hazards` schema and local application database user. Match that working connection in your copied `hazard-server/.env`, run the guide's read-only database check, then migrate. Leave `VITE_API_BASE_URL` blank for local website/USB browser testing.
 
-For this **new installation only**:
+Set `INITIAL_ADMIN_EMAIL=admin@munialert.test` and fill `INITIAL_ADMIN_PASSWORD` in your private `hazard-server/.env` before seeding. For the password-only local starter, also set `INITIAL_ADMIN_LOCAL_PASSWORD_ONLY=true`. On a new checkout, generate `APP_KEY` only if it is blank. Then run these commands from the root against the confirmed empty schema:
 
 ```powershell
 node scripts/php.mjs hazard-server/artisan key:generate
 node scripts/php.mjs hazard-server/artisan config:clear
 npm.cmd run db:migrate
 npm.cmd run db:seed
-node scripts/php.mjs hazard-server/artisan hazard:admin admin@example.test
 ```
 
-Choose the administrator name/password when prompted. Create a separate citizen account through the app. Fresh installations have no owner accounts or incident records. Do not regenerate an existing app key or reset an existing database when updating.
-
-Deployment seeding creates a starter administrator using private INITIAL_ADMIN_NAME/EMAIL/PASSWORD configuration. No public demo password or demo resident is included. See [initial-account setup](documentation/TEST_ACCOUNTS.md); existing accounts and reference-catalog edits are preserved.
+The seed uses your configured starter credentials and leaves reports empty. An existing database keeps its accounts when seeded again. To start over on an existing checkout, follow [the fresh-database steps](documentation/COLLABORATOR_QUICKSTART.md#replace-an-old-local-database-with-fresh-data) and keep your existing `APP_KEY` for rollback.
 
 From the repository root, start both services and keep the terminal running:
 
@@ -69,7 +67,7 @@ Use `npm.cmd run dev` in PowerShell if `npm.ps1` is blocked. Open `http://localh
 
 The separate client/server commands in the table also reuse their existing matching service. Do not start extra Vite/Artisan instances manually. In Git Bash, use `PATH="/c/php85:$PATH" composer run serve` when invoking Composer directly, so Composer itself uses the required PHP runtime. [Startup troubleshooting and verification](documentation/STARTUP_REPAIR_2026-11-04.md).
 
-For development accounts, follow the [server's local demo seeder instructions](hazard-server/README.md#local-demo-accounts). For an installable Android app, follow the [client's Android setup](hazard-client/README.md#dedicated-android-app).
+For development accounts, follow [starter administrator and test accounts](documentation/TEST_ACCOUNTS.md). For an installable Android app, follow [the client's Android setup](hazard-client/README.md#dedicated-android-app).
 
 The [capstone documentation](documentation/README.md), [task tracker](TASKS.md), [deployment examples](deployment/), and cross-application browser tests live at the workspace root. Local environment files, incident evidence, dependencies and generated builds are excluded from publication. The earlier app Git histories remain as local backups, while members use the single public workspace repository, as explicitly confirmed on 12 November 2026.
 

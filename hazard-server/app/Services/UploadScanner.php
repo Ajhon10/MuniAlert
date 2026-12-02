@@ -21,19 +21,43 @@ class UploadScanner
         return preg_match('/^stream: .+ FOUND$/D', $reply) ? 'infected' : 'unavailable';
     }
 
-    protected function exchange(string $bytes): string
+    public function configured(): bool
+    {
+        return $this->connection() !== null;
+    }
+
+    private function connection(): ?array
     {
         $host = config('security.clamav_host');
         $port = (int) config('security.clamav_port');
-        if (! is_string($host) || ! preg_match('/^[A-Za-z0-9.:-]+$/D', $host) || $port < 1 || $port > 65535) {
-            throw new \RuntimeException('Invalid scanner endpoint.');
+        if (! is_string($host) || $port < 1 || $port > 65535) {
+            return null;
         }
-        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-            $host = '['.$host.']';
+        $ipv6 = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+        $address = ($ipv6 ? '['.$host.']' : $host).':'.$port;
+        if (! config('security.clamav_tls')) {
+            return in_array($host, ['127.0.0.1', '::1'], true) ? ['tcp://'.$address, []] : null;
         }
+        if (! $ipv6 && ! filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)) {
+            return null;
+        }
+        $ssl = ['cafile' => config('security.clamav_tls_ca'), 'local_cert' => config('security.clamav_tls_cert'), 'local_pk' => config('security.clamav_tls_key')];
+        foreach ($ssl as $file) {
+            if (! is_string($file) || ! is_file($file) || ! is_readable($file)) {
+                return null;
+            }
+        }
+
+        return ['tls://'.$address, ['ssl' => $ssl + ['peer_name' => $host, 'verify_peer' => true,
+            'verify_peer_name' => true, 'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT]]];
+    }
+
+    protected function exchange(string $bytes): string
+    {
+        [$endpoint, $options] = $this->connection() ?? throw new \RuntimeException('Invalid scanner configuration.');
         $timeout = config('security.scanner_timeout');
         $deadline = microtime(true) + $timeout;
-        $socket = @stream_socket_client('tcp://'.$host.':'.$port, $errno, $error, $timeout);
+        $socket = @stream_socket_client($endpoint, $errno, $error, $timeout, STREAM_CLIENT_CONNECT, stream_context_create($options));
         if (! $socket) {
             throw new \RuntimeException('Scanner unavailable.');
         }

@@ -57,9 +57,16 @@ class CommunityReviewTest extends TestCase
         $this->getJson('/api/reports')->assertDontSee('UnapprovedDraft');
         $this->getJson('/api/reports?search=UnapprovedDraftHeadline')->assertJsonCount(0, 'data');
         $this->getJson('/api/stats')->assertJsonPath('total', 1)->assertJsonPath('pending', 0);
-        $this->getJson('/api/reports/nearby?category=fire&latitude=15.864&longitude=120.399')->assertJsonCount(1)->assertJsonPath('0.id', $accepted->id);
+        $nearby = ['category' => 'fire', 'latitude' => 15.864, 'longitude' => 120.399];
+        $this->getJson('/api/reports/nearby')->assertMethodNotAllowed();
+        $this->postJson('/api/reports/nearby', $nearby)->assertUnauthorized();
         $this->getJson('/api/news')->assertJsonCount(0, 'data');
+        $this->authenticateUser(User::factory()->create());
+        $this->postJson('/api/reports/nearby', $nearby)->assertForbidden();
         $this->authenticateUser($member);
+        $this->postJson('/api/reports/nearby', $nearby)->assertOk()->assertExactJson([[
+            'id' => $accepted->id, 'reference_number' => $accepted->reference_number, 'title' => 'Fire report',
+        ]]);
         $this->getJson('/api/reports')->assertJsonCount(1, 'data')->assertDontSee($pending->id);
         $this->getJson('/api/reports/mine')->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $own->id)->assertJsonPath('data.0.description', 'PRIVATE_RAW_DETAILS');
         $this->getJson('/api/reports/'.$pending->id)->assertForbidden();

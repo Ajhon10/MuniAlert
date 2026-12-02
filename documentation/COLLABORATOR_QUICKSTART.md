@@ -2,6 +2,54 @@
 
 This is the first-install guide for a teammate. The website and Android app use the same Laravel API and database. **No private file from the owner's PC is required for a new local website test.** Create local configuration from the included examples and install the locked dependencies.
 
+## Replace an old local database with fresh data
+
+Use these steps when an existing development checkout still shows old users or reports. MuniAlert will use a new empty schema. The previous schema and its existing app key stay available for rollback. Use this procedure on your own local MySQL server.
+
+1. Stop the running MuniAlert development launcher with **Ctrl+C**. Open the latest revision shared by the project owner and keep a private backup of your current `hazard-server/.env`. Run the [dependency commands in step 3](#3-install-dependencies-and-create-your-environment-files) from the repository root.
+2. Open the working local administrator connection in **MySQL Workbench**. Create an empty schema with a new name. If the name is already in use, choose another one. Grant your local MuniAlert MySQL account access to that schema as shown in [step 4C](#4c-create-the-schema-and-a-local-application-database-user).
+
+   ```sql
+   CREATE DATABASE munialert_dev_fresh
+     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+
+3. Edit `hazard-server/.env`. Update the existing keys to these values, substituting the schema name you created. Keep the host, port, username and password of the working local MySQL connection and the existing `APP_KEY`. Clear any old `DB_URL` value so it cannot override the schema. Fill `INITIAL_ADMIN_PASSWORD` with your own private password of 12–72 bytes. The MySQL password stays in `DB_PASSWORD`.
+
+   ```dotenv
+   APP_ENV=local
+   DB_CONNECTION=mysql
+   DB_DATABASE=munialert_dev_fresh
+   HAZARD_EVIDENCE_DISK=evidence
+   SECURITY_SCAN_UPLOADS=false
+   MAIL_ENABLED=false
+   INITIAL_ADMIN_NAME="Municipal Administrator"
+   INITIAL_ADMIN_EMAIL=admin@munialert.test
+   INITIAL_ADMIN_PASSWORD=
+   INITIAL_ADMIN_LOCAL_PASSWORD_ONLY=true
+   ```
+
+4. From the repository root, clear Laravel's cached configuration and check the connection. Continue only when `db:show` identifies the new schema and it has zero tables. If it still shows the old schema, check `DB_URL`, the values exported in your terminal, and which checkout you opened.
+
+   ```powershell
+   node scripts/php.mjs hazard-server/artisan config:clear
+   node scripts/php.mjs hazard-server/artisan db:show --database=mysql
+   ```
+
+5. Migrate and seed the empty schema. Run each command after the previous one succeeds. If this is a fresh checkout with a blank `APP_KEY`, run `node scripts/php.mjs hazard-server/artisan key:generate` once before these commands.
+
+   ```powershell
+   npm.cmd run db:migrate
+   npm.cmd run db:seed
+   npm.cmd run dev
+   ```
+
+   The seed should report that it created a local administrator. With seeding complete, the new schema has reference data, one administrator, and zero reports. In Workbench, `SELECT COUNT(*) FROM munialert_dev_fresh.users;` should return `1`, and `SELECT COUNT(*) FROM munialert_dev_fresh.hazard_reports;` should return `0`. Use your actual schema name in both queries.
+6. In a private browser window, open [MuniAlert locally](http://localhost:5173/). Sign in as `admin@munialert.test` with the password you set. Accept the current policies in **Settings**, then open **Users**. The new dashboard should have zero reports. See [starter administrator handoff](TEST_ACCOUNTS.md) to test creating a replacement admin, enrolling MFA on that account, and deleting the starter.
+7. To return to the previous database, stop the launcher, restore your saved `.env`, run `node scripts/php.mjs hazard-server/artisan config:clear`, and restart. Keep both schemas while testing the switch.
+
+For manual citizen reports, configure your own test SMTP and use a reachable email to complete verification. For synthetic reporting without SMTP setup, stop the development launcher, install Chromium with `npx.cmd playwright install chromium`, and run `npm.cmd run test:e2e -- tests/reporting.spec.ts` from the repository root.
+
 ## Choose a testing route
 
 | Tester has | Route | What must be running |
@@ -160,7 +208,7 @@ node scripts/php.mjs hazard-server/artisan db:show --database=mysql
 
 Expected result: database information for your intended local schema. Zero tables is normal before migrations. If Workbench succeeds but this command fails, compare the exact host/port/user/schema, password quoting and `DB_URL`, clear configuration again and retry. Stop here until this check works.
 
-For a **new installation only**, generate its own key and database tables/reference data:
+Before seeding, set `INITIAL_ADMIN_NAME="Municipal Administrator"`, `INITIAL_ADMIN_EMAIL=admin@munialert.test` and a private `INITIAL_ADMIN_PASSWORD` in `hazard-server/.env`. Set `INITIAL_ADMIN_LOCAL_PASSWORD_ONLY=true` if you want the local starter to sign in using email and password. For a new installation with a blank `APP_KEY`, generate its own key, then create the database tables and reference data.
 
 ```powershell
 node scripts/php.mjs hazard-server/artisan key:generate
@@ -169,19 +217,13 @@ npm.cmd run db:migrate
 npm.cmd run db:seed
 ```
 
-The included migrations create the tables; normal local seeding reads CSV reference data and automatically creates the three ready-to-login sample accounts. A SQL dump from the owner is unnecessary. A fresh seeded installation has the three sample accounts and no incident reports. Private evidence storage is created as needed; a public `storage:link` is not required for report photos.
+The included migrations create the tables. Seeding adds the reference data and one starter admin when a password is configured and the schema has no administrator history. A new installation starts with zero incident reports. Report photos use private storage that Laravel creates as needed.
 
-## 5. Sign in with the seeded sample accounts
+## 5. Sign in with your local accounts
 
-The seed command above already creates the sample accounts on **your own development database**. No account/password terminal setup is needed:
+Once the site is running, sign in with `INITIAL_ADMIN_EMAIL` and the private password you chose. The local `.test` starter can sign in without an authenticator when the local password-only setting is on. Otherwise, enroll an authenticator when prompted. Accept the policies in **Settings** and use **Users** to create a replacement admin. Rerunning the seed preserves existing accounts. If the seed left the old administrator in place, [switch to an empty local schema](#replace-an-old-local-database-with-fresh-data). See [the full administrator handoff](TEST_ACCOUNTS.md).
 
-InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Later administrators are created/deleted in Users > Administrator accounts, with recent authentication, no self-deletion, last-active-admin protection and retained municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.
-
-These website logins are separate from MySQL. At first administrator sign-in, complete authenticator enrollment in the app within the existing 15-minute provisioning window; see [test-account and 2FA instructions](TEST_ACCOUNTS.md). Reserved `.test` accounts cannot receive real email. Individually provisioned accounts continue to use the authorized operator process.
-
-For a citizen test, sign in with a sample resident below or register another account through the application's sign-in dialog. Use separate citizen/admin accounts to test permissions.
-
-InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Later administrators are created/deleted in Users > Administrator accounts, with recent authentication, no self-deletion, last-active-admin protection and retained municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.
+Register a separate citizen account to test role permissions. A reachable email and enabled SMTP delivery are needed to complete citizen verification in a manual test. The isolated browser tests provision their own synthetic fixtures.
 
 ## 6. Test the website on the PC
 

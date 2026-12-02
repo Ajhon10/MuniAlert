@@ -19,6 +19,7 @@ use App\Support\Location;
 use App\Support\Workflow;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -92,12 +93,12 @@ class ReportController extends Controller
         foreach ($candidates as $r) {
             $distance = Location::distance($d['latitude'], $d['longitude'], $r->verified_latitude ?? $r->selected_latitude, $r->verified_longitude ?? $r->selected_longitude);
             if ($distance <= 100) {
-                $matches[] = ['id' => $r->id, 'reference_number' => $r->reference_number, 'title' => $r->isPublished() ? $r->public_title : $r->category->name.' report', 'distance' => round($distance / 50) * 50, 'created_at' => $r->created_at];
+                $matches[] = ['id' => $r->id, 'reference_number' => $r->reference_number, 'title' => $r->isPublished() ? $r->public_title : $r->category->name.' report', 'distance' => $distance];
             }
         }
         usort($matches, fn ($a, $b) => $a['distance'] <=> $b['distance']);
 
-        return array_slice($matches, 0, 5);
+        return array_map(fn ($match) => Arr::except($match, ['distance']), array_slice($matches, 0, 5));
     }
 
     public function store(StoreReportRequest $request, PhotoStorage $storage)

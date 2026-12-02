@@ -1,5 +1,13 @@
 # Phased task tracker
 
+## Hostinger upload security and fresh collaborator setup — 2 December 2026
+
+- [x] Require verified resident access for duplicate lookup, keep coordinates out of URLs, and omit distance from results.
+- [x] Block unscanned production uploads and configure loopback or mutually authenticated TLS for scanner traffic.
+- [x] Update both READMEs and document the local database switch, starter seeding and rollback.
+- [x] Rehearse fresh MySQL setup and verify scanner transport against a synthetic mutual TLS gateway. Pass 141 backend tests and eight focused Chromium cases.
+- [ ] Verify private scanner, evidence access and backup restoration on the approved Hostinger staging account.
+
 ## Local starter sign-in and account handoff — 2 December 2026
 
 - [x] Scope password-only sign-in to the configured local starter and preserve MFA for replacement and production administrators.

@@ -11,10 +11,11 @@ class UploadProtection
 {
     public function inspect(string $bytes, bool $retainRejectedSamples = true): void
     {
-        if (! config('security.scan_uploads')) {
+        $enabled = config('security.scan_uploads');
+        if (! $enabled && ! app()->environment('production')) {
             return;
         }
-        $result = app(UploadScanner::class)->scan($bytes);
+        $result = $enabled ? app(UploadScanner::class)->scan($bytes) : 'unavailable';
         if ($result === 'clean') {
             return;
         }
