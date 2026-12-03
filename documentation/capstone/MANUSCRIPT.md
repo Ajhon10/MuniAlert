@@ -292,19 +292,25 @@ Performance evaluation needs its own data volume, concurrency, request mix, netw
 
 ## 4.1 Status and interpretation
 
-This chapter reports implemented functions and evidence available on 24 November 2026. The application is a locally verified prototype, not an accepted municipal deployment. These technical observations do not establish satisfaction, emergency-response improvement or reduced false-report rates.
+This chapter describes the prototype through 3 December 2026 and retains the dates of earlier verification results. Municipal acceptance and evaluation of satisfaction, response performance and false-report rates remain pending.
 
 Before academic submission, record the precise release/revision and current verification report. Preserve the scope of historical counts and final retests. Changes after a test invalidate an exact-state publication claim until the relevant gate is rerun.
 
 ## 4.2 Community reporting
 
-The interface provides emergency-first navigation, category-based forms, compressed photos and explicit location confirmation. Denied GPS retains a manual-pin fallback. Location edits invalidate earlier confirmation. Nearby suggestions help users inspect similar hazards without automatically declaring reports equivalent.
+The interface provides emergency-first navigation, category-based forms, compressed photos and explicit location confirmation. Routine maintenance reports omit incident time, injuries and estimated people affected when immediate assistance is unnecessary. Missing required fields receive an exclamation icon and a message at the field. Manual pin placement remains available without GPS. Laravel checks the selected pin against the reference boundary of Basista’s 13 barangays before duplicate lookup or submission. Nearby suggestions help users inspect similar hazards.
 
 Successful submission produces a reference and private timeline. Users can inspect all own undeleted submissions, including rejected ones. Other members cannot retrieve private originals. Discovery uses accepted information, while news requires reviewed publication. Storing a submission and publishing information are separate actions.
 
+Verified reports show the current response stage, recorded milestone dates and any updates written for the community. Map marker hover and keyboard focus display an incident thumbnail when the reporter permits sharing and an administrator approves the image. Touch users can open the report to see it.
+
 ## 4.3 Municipal administration
 
-Authorized administrators inspect evidence, corroborate incidents, record verified coordinates, assign offices/responders and maintain history. Statistics aggregate filtered records with Philippine date boundaries and explicit date basis. PDF, DOCX and XLSX exports preserve applied filters and use actual document formats. Counts describe records, not necessarily unique incidents or proven causes.
+Authorized administrators inspect evidence, corroborate incidents, record verified coordinates, assign offices/responders and maintain history. An administrator can record acceptance of the remaining incident photos and the factual verification in one action after explicitly confirming both reviews. Individual image review notes are optional. Statistics aggregate filtered records with Philippine date boundaries and explicit date basis. PDF, DOCX and XLSX exports preserve applied filters and use actual document formats. Counts describe records, not necessarily unique incidents or proven causes.
+
+The **Update response** action takes administrators from the resolution stages to the response form. The reporter receives the private response note. A separate community update can describe action taken or work still in progress.
+
+Administrators can review images and carry out municipal work within their authenticated session. Deleting another administrator from **Users** requires recent password and authenticator verification where applicable.
 
 Account-scoped inbox notifications are stored independently of Firebase. Optional device delivery needs configuration/scheduling. Hotlines and minimal responder briefs support human coordination; the app does not place automatic calls, guarantee monitoring or establish dispatch.
 
@@ -339,7 +345,7 @@ This continuation passed 133 backend tests / 1,273 assertions, 17 focused browse
 
 The earlier broad browser run passed 91 of 97 cases. Failures exposed synthetic email-normalization assumptions, a stray fixture call, guide-return navigation and missing Settings responses in a simulated native bridge. A focused 22-case retest passed, including all six failures. Another 15-case form/phone run passed after correcting small checkbox text. These remain historical scoped results, not one new full-gate run.
 
-Verification cases examine injected account status, stale/replayed mail proofs, missing SMTP, policy changes, image bounds/encryption, cross-account denial, recent admin authentication, image deletion and stale decisions. Additional cases cover incomplete administrators, another administrator's approval, independent attestation, badge removal after withdrawal/name changes, continued no-ID reporting, and administrator creation/deletion access and auditing.
+Verification cases examine injected account status, stale/replayed mail proofs, missing SMTP, policy changes, image bounds/encryption, cross-account denial, recent verification at administrator deletion, image deletion and stale decisions. Additional cases cover incomplete administrators, another administrator's approval, independent attestation, badge removal after withdrawal/name changes, continued no-ID reporting, and administrator creation/deletion access and auditing.
 
 ## 4.7 Hostinger preparation and readiness
 
@@ -370,6 +376,8 @@ The implementation provides a traceable reporting/account workflow, separate loc
 Optional identity review can encourage accountability while allowing residents without suitable IDs to report. Maintaining public contacts is necessary, and assisted reporting needs an operating decision. Minimal review metadata supports accountability, whereas images require supervised access, deletion and protected backup rotation.
 
 The supported result is a documented, tested prototype with explicit prerequisites. Better response, fewer false reports or higher satisfaction must be established through approved observation rather than inferred from features.
+
+The administrator report review opens verified reports in a public preview. Editing, reviewing individual evidence photos, and composing news use separate controls. Published news displays reviewed thumbnails when the reporter has allowed them, and the reporter controls whether their name appears. The Activity logs workspace records attributable actions for both account roles for administrator review.
 
 
 ---

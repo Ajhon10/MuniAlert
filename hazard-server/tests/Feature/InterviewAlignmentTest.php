@@ -111,7 +111,7 @@ class InterviewAlignmentTest extends TestCase
     public function test_incident_time_and_observation_fields_are_validated_and_cannot_change_publication(): void
     {
         $this->authenticateUser(User::factory()->verifiedReporter()->create());
-        $payload = ['category_id' => 'accident', 'title' => 'Road accident near the school', 'description' => 'Two vehicles involved near the school entrance.', 'address' => 'School entrance', 'barangay' => 'Poblacion', 'selected_latitude' => 14.6, 'selected_longitude' => 121, 'location_source' => 'manual', 'location_confirmed' => 1, 'severity' => 'high', 'injuries' => 'yes', 'people_affected' => 2,
+        $payload = ['category_id' => 'accident', 'title' => 'Road accident near the school', 'description' => 'Two vehicles involved near the school entrance.', 'address' => 'School entrance', 'barangay' => 'Poblacion', 'selected_latitude' => 15.864, 'selected_longitude' => 120.399, 'location_source' => 'manual', 'location_confirmed' => 1, 'severity' => 'high', 'injuries' => 'yes', 'people_affected' => 2,
             'fact_checked_at' => in_array($extra['status'] ?? 'submitted', HazardReport::ACCEPTED_STATUSES, true) ? now() : null,
             'published_at' => ! empty($extra['public_title']) && ! empty($extra['public_summary']) ? now() : null, 'occurred_at' => '2026-01-02T08:00:00+08:00', 'photos' => [UploadedFile::fake()->image('proof.jpg', 20, 20)], 'public_title' => 'Unauthorized publication', 'public_summary' => 'Citizen cannot publish a municipal statement.'];
         $response = $this->postJson('/api/reports', $payload)->assertCreated()->assertJsonPath('data.injuries', 'yes')->assertJsonPath('data.people_affected', 2)->assertJsonPath('data.public_title', null);

@@ -16,7 +16,6 @@ class AdminAccountController extends Controller
     private function authorizeAdmin(Request $request): void
     {
         abort_unless($request->user()?->role === 'admin', 403);
-        app(SecuritySessions::class)->requireRecent($request);
     }
 
     public function index(Request $request)
@@ -68,6 +67,7 @@ class AdminAccountController extends Controller
     public function destroy(Request $request, int $administrator)
     {
         $this->authorizeAdmin($request);
+        app(SecuritySessions::class)->requireRecent($request);
         DB::transaction(function () use ($request, $administrator) {
             $admins = User::where('role', 'admin')->orderBy('id')->lockForUpdate()->get();
             $user = $admins->firstWhere('id', $administrator);

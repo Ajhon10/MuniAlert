@@ -107,6 +107,7 @@ class AccountRecovery
                     ->update(['consumed' => true, 'payload' => null]);
                 $user->forceFill(['local_email_verified_at' => now()])->save();
                 $this->events->record('email_verified', $user, $request);
+                app(ActivityLog::class)->record($user, 'Verified email address');
             } else {
                 DB::table('security_challenges')->where('id', $id)->update(['consumed' => true, 'payload' => null]);
                 if ($operatorReset) {
@@ -119,6 +120,7 @@ class AccountRecovery
                 $user->password = $password;
                 $this->sessions->invalidate($user);
                 $this->events->record($operatorReset ? 'operator_admin_recovery_completed' : 'password_recovered', $user, $request);
+                app(ActivityLog::class)->record($user, 'Recovered account password');
             }
 
             return true;

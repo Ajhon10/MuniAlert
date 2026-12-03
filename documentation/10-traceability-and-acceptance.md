@@ -14,7 +14,7 @@
 | FR-08 Discovery | `useDashboard`, `DashboardView`, `ReportController` | Browser filters/export/mobile layout; live provider approval pending |
 | FR-09 Duplicates | `ReportController::nearby`, `Location` | Recent/category/radius test |
 | FR-10 Confirmations | `ReportController::confirm`, unique DB constraint | Idempotency and inactive-report rejection tests |
-| FR-11 Workflow | `Workflow`, `ReportController::update`, `ReportDetail` | Full lifecycle and invalid-skip/permission tests |
+| FR-11 Workflow | `Workflow`, report updates, public progress and permission-gated map thumbnails | Municipal lifecycle, community projection, valid transitions and photo publication/revocation checks |
 | FR-12 Audit/history | History/audit tables and controller transactions | Persistence and update counts in feature suite |
 | FR-13 Notifications | Inbox routes, `SendReportPush`, `notificationService` | Inbox creation tested; actual FCM delivery pending credentials/device tests |
 | FR-14 Android | Capacitor config/project/plugins/manifest | Asset/plugin sync; actual signed build and device tests pending |
@@ -87,7 +87,7 @@ Google and Facebook authentication have been removed: provider/prepare/callback/
 | FR-21 | `UserGuide`, `FeatureTour`, static manual data and `?view=guide` navigation | Phone/desktop reflow, search/no-match recovery, citizen/admin instructions, complete tour/ESC, API-unavailable reading |
 | FR-22 | Independent `promo-video/` Remotion authoring project | Studio preview, source checks, sampled frames, MP4 metadata/audio and recorded rendering result |
 | FR-23 | `MapControls`, map preferences, boundary-layer service and persistent MapLibre instance | `maps.spec.ts`: actual rendered boundary change, fire/accident/empty filtering, synchronized expansion, retained markers/preferences, failed-style recovery and 320–1440px reflow |
-| FR-24 | Client/server municipality config, report allowlist, local GeoJSON/provenance and conditional camera migration | `BasistaScopeTest`, map-asset name/hash consistency, 13-feature browser check, count-preserving local migration and real-provider visual review |
+| FR-24 | Barangay allowlist and server validation of incident pins during submission and nearby lookup | `BasistaScopeTest`, browser out-of-area GPS check and consistency check for the two bundled GeoJSON copies |
 
 ## FR-25 — Reading, feedback and motion extension
 
@@ -152,3 +152,11 @@ Both roles accept the current policies (2026-11-24-r3). Community members verify
 ## FR-33 — Administrator lifecycle
 
 InitialAccountSeeder, AdminAccountController and AdminAccountsPanel implement private initial provisioning, idempotency, creation, bounded MFA setup and deletion. InitialAccountSeederTest/AdminAccountsTest and admin-accounts.spec.ts cover production seed configuration, no implicit promotion/verification, fresh authentication, self-deletion denial, credential revocation, retained audits and the Settings journey. Host-side seed/login/acceptance remain separate.
+
+## Verified report, news and activity review
+
+| Requirement | Implementation | Automated check |
+| --- | --- | --- |
+| Open verified reports in preview or explicitly enter edit mode | ReportDetail, NewsPostPreview, ImageReviewPanel and HazardMap | municipal-workflow.spec.ts |
+| Open the news composer from the report row and honor the reporter’s permissions | ReportReviewActions, NewsPostComposer, ReportPublicationController and PublicIncidentPhoto | CommunityReviewTest, community-review.spec.ts |
+| Inspect authorized activity records for both roles | RecordWorkspaceActivity, ActivityLogController and ActivityLogsPanel | ActivityLogTest, community-review.spec.ts |

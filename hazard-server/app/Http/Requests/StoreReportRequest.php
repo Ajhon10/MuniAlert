@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Location;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -28,6 +29,8 @@ class StoreReportRequest extends FormRequest
 
     public function rules(): array
     {
+        $hideIncidentDetails = ! $this->boolean('assistance_needed') && ! in_array($this->input('category_id'), config('hazards.incident_detail_categories'), true);
+
         return [
             'category_id' => ['required', 'exists:categories,id'], 'title' => ['required', 'string', 'min:5', 'max:120'], 'description' => ['required', 'string', 'min:15', 'max:2000'],
             'address' => ['required', 'string', 'min:3', 'max:200'], 'barangay' => ['required', 'string', Rule::in(config('municipality.barangays'))],
@@ -37,10 +40,13 @@ class StoreReportRequest extends FormRequest
             'gps_accuracy' => ['nullable', 'required_with:gps_latitude,gps_longitude', 'required_if:location_source,gps,gps_adjusted', 'numeric', 'between:0,100000'],
             'location_source' => ['required', Rule::in(['gps', 'gps_adjusted', 'manual'])], 'location_confirmed' => ['required', 'accepted'],
             'severity' => ['required', Rule::in(['low', 'moderate', 'high', 'critical'])],
-            'occurred_at' => ['nullable', 'date', 'before_or_equal:now'],
-            'injuries' => ['sometimes', Rule::in(['unknown', 'yes', 'no'])],
-            'people_affected' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'occurred_at' => [Rule::excludeIf($hideIncidentDetails), 'nullable', 'date', 'before_or_equal:now'],
+            'injuries' => [Rule::excludeIf($hideIncidentDetails), 'sometimes', Rule::in(['unknown', 'yes', 'no'])],
+            'people_affected' => [Rule::excludeIf($hideIncidentDetails), 'nullable', 'integer', 'min:0', 'max:1000000'],
             'assistance_needed' => ['sometimes', 'boolean'],
+            'map_photo_allowed' => ['sometimes', 'boolean'],
+            'show_reporter_name' => ['sometimes', 'boolean'],
+            'news_photos_allowed' => ['sometimes', 'boolean'],
             'photos' => ['required', 'array', 'min:1', 'max:3'], 'photos.*' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:1024', 'dimensions:max_width=1920,max_height=1920'],
         ];
     }
@@ -48,6 +54,10 @@ class StoreReportRequest extends FormRequest
     public function after(): array
     {
         return [function ($validator) {
+            if (! $validator->errors()->hasAny(['selected_latitude', 'selected_longitude'])
+                && ! Location::inServiceArea((float) $this->selected_latitude, (float) $this->selected_longitude)) {
+                $validator->errors()->add('selected_latitude', Location::OUTSIDE_SERVICE_AREA);
+            }
             if ($this->location_source === 'gps' && is_numeric($this->gps_latitude) && is_numeric($this->gps_longitude) && (abs((float) $this->selected_latitude - (float) $this->gps_latitude) > 0.000001 || abs((float) $this->selected_longitude - (float) $this->gps_longitude) > 0.000001)) {
                 $validator->errors()->add('location_source', 'Use gps_adjusted when the selected pin differs from the phone GPS.');
             }

@@ -39,12 +39,12 @@ class HazardWorkflowTest extends TestCase
 
     private function payload(array $overrides = []): array
     {
-        return array_replace(['category_id' => 'tree', 'title' => 'Fallen tree blocking the road', 'description' => 'A large tree is blocking half of the road near the school.', 'address' => 'Riverside Road', 'barangay' => 'Anambongan', 'selected_latitude' => 14.5995, 'selected_longitude' => 120.9842, 'location_source' => 'manual', 'location_confirmed' => 1, 'severity' => 'high', 'photos' => [UploadedFile::fake()->image('hazard.jpg', 400, 300)]], $overrides);
+        return array_replace(['category_id' => 'tree', 'title' => 'Fallen tree blocking the road', 'description' => 'A large tree is blocking half of the road near the school.', 'address' => 'Riverside Road', 'barangay' => 'Anambongan', 'selected_latitude' => 15.864, 'selected_longitude' => 120.399, 'location_source' => 'manual', 'location_confirmed' => 1, 'severity' => 'high', 'photos' => [UploadedFile::fake()->image('hazard.jpg', 400, 300)]], $overrides);
     }
 
     private function report(User $user, array $extra = []): HazardReport
     {
-        return HazardReport::create(array_replace(['reference_number' => 'HZ-TEST-'.uniqid(), 'user_id' => $user->id, 'category_id' => 'tree', 'department_id' => 'engineering', 'title' => 'Fallen tree across the road', 'description' => 'A synthetic report for an automated test.', 'address' => 'Riverside Road', 'barangay' => 'Anambongan', 'selected_latitude' => 14.5995, 'selected_longitude' => 120.9842, 'location_source' => 'manual', 'severity' => 'high', 'status' => 'submitted'], $extra));
+        return HazardReport::create(array_replace(['reference_number' => 'HZ-TEST-'.uniqid(), 'user_id' => $user->id, 'category_id' => 'tree', 'department_id' => 'engineering', 'title' => 'Fallen tree across the road', 'description' => 'A synthetic report for an automated test.', 'address' => 'Riverside Road', 'barangay' => 'Anambongan', 'selected_latitude' => 15.864, 'selected_longitude' => 120.399, 'location_source' => 'manual', 'severity' => 'high', 'status' => 'submitted'], $extra));
     }
 
     public function test_manual_report_requires_confirmed_location_and_compresses_photos(): void
@@ -111,7 +111,7 @@ class HazardWorkflowTest extends TestCase
         }
         $report->refresh();
         $this->assertSame(14.599, $report->gps_latitude);
-        $this->assertSame(14.5995, $report->selected_latitude);
+        $this->assertSame(15.864, $report->selected_latitude);
         $this->assertSame(14.6001, $report->verified_latitude);
         $this->assertNotNull($report->resolved_at);
         $this->assertSame(6, DB::table('notifications')->where('notifiable_id', $citizen->id)->count());
@@ -127,7 +127,7 @@ class HazardWorkflowTest extends TestCase
         $this->report($owner, ['status' => 'verified', 'fact_checked_at' => now(), 'category_id' => 'flood']);
         $this->report($owner, ['status' => 'resolved', 'fact_checked_at' => now()]);
         $this->authenticateUser($this->citizen());
-        $this->postJson('/api/reports/nearby', ['category' => 'tree', 'latitude' => 14.5995, 'longitude' => 120.9842])
+        $this->postJson('/api/reports/nearby', ['category' => 'tree', 'latitude' => 15.864, 'longitude' => 120.399])
             ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $near->id);
         $this->postJson('/api/reports/'.$near->id.'/confirm')->assertOk();
         $this->postJson('/api/reports/'.$near->id.'/confirm')->assertOk();

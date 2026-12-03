@@ -12,7 +12,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
   const inspectComponents = command === 'serve' && !isPreview && process.env.MUNIALERT_VUE_INSPECTOR === '1';
   const devTools = inspectComponents ? [vueDevTools({ launchEditor: process.env.LAUNCH_EDITOR || 'code' })] : [];
   const policy = securityPolicy(command === 'build' ? { ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env } : {});
-  return { base: process.env.MUNIALERT_WEB_BASE || '/', plugins: [vue(), ...devTools, {
+  return { base: process.env.MUNIALERT_WEB_BASE || '/', define: { 'import.meta.env.VITE_COMPONENT_INSPECTOR': JSON.stringify(inspectComponents) }, plugins: [vue(), ...devTools, {
     name: 'munialert-production-csp', apply: 'build',
     transformIndexHtml(html) { return html.replace(/(<meta charset="[^"]+">)/, `$1<meta http-equiv="Content-Security-Policy" content="${policy.meta.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}">`); },
     generateBundle() {

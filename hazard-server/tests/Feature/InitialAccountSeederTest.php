@@ -110,9 +110,10 @@ class InitialAccountSeederTest extends TestCase
         $this->deleteJson('/api/admin/accounts/'.$starter->id)->assertConflict();
         $this->travel(config('security.reauth_minutes') + 1)->minutes();
         $replacement = ['name' => 'Replacement Admin', 'email' => 'replacement@munialert.test', 'password' => 'synthetic-replacement-password'];
-        $this->postJson('/api/admin/accounts', $replacement)->assertStatus(428)->assertJsonPath('mfa_required', false);
-        $this->postJson('/api/security/reauthenticate', ['password' => $credentials['password']])->assertOk();
         $this->postJson('/api/admin/accounts', $replacement)->assertCreated();
+        $replacementId = User::where('email', $replacement['email'])->firstOrFail()->id;
+        $this->deleteJson('/api/admin/accounts/'.$replacementId)->assertStatus(428)->assertJsonPath('mfa_required', false);
+        $this->postJson('/api/security/reauthenticate', ['password' => $credentials['password']])->assertOk();
 
         config(['initial_accounts.local_password_only' => false]);
         $this->getJson('/api/auth/me')->assertUnauthorized();

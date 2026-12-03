@@ -5,7 +5,7 @@ export type Point = { latitude: number; longitude: number };
 export type GPS = Point & { accuracy: number };
 export type ReadingPreferences = { textSize: number; boldText: boolean; highContrast: boolean; readingSpace: boolean; reduceMotion: boolean; keepMessages: boolean };
 export type User = { account_verified?: boolean; identity_verified?: boolean; account_ready?: boolean; id: number; name: string; email: string; role: 'citizen' | 'admin'; has_password?: boolean; mfa_enabled?: boolean; reading_preferences?: ReadingPreferences | null; email_report_updates?: boolean };
-export type Category = { id: string; name: string; department_id: string };
+export type Category = { id: string; name: string; department_id: string; incident_details?: boolean };
 export type Department = { id: string; name: string; is_active?: boolean };
 export type Hazard = {
   id: string; reference_number: string; title: string; description: string; address: string; barangay: string;
@@ -13,14 +13,22 @@ export type Hazard = {
   gps_latitude?: number | null; gps_longitude?: number | null; gps_accuracy?: number | null;
   location_source?: 'gps' | 'gps_adjusted' | 'manual'; location_difference_meters?: number | null; location_review_required?: boolean;
   status: Status; severity: Severity; category: Category; department: Department;
-  photos: { id: string; url: string; photo_type?: 'incident' | 'resolution'; authenticity?: { required: boolean; status: string; probability: number | null; model: string | null; version: number; review: { verdict: string; note: string; at: string; version: number } | null } }[]; created_at: string; updated_at: string;
+  photos: { id: string; url: string; photo_type?: 'incident' | 'resolution'; map_preview_eligible?: boolean; authenticity?: { required: boolean; status: string; probability: number | null; model: string | null; version: number; review: { verdict: string; note: string | null; at: string; version: number } | null } }[]; created_at: string; updated_at: string;
   occurred_at?: string | null; injuries?: 'unknown' | 'yes' | 'no'; people_affected?: number | null;
   assistance_needed?: boolean;
   fact_checked_at?: string | null; fact_check_method?: string | null; fact_check_note?: string | null; published_at?: string | null;
+  responded_at?: string | null; resolved_at?: string | null;
   public_title?: string | null; public_summary?: string | null; approximate_location?: boolean;
+  show_reporter_name?: boolean; news_photos_allowed?: boolean; news_photo_ids?: string[]; news_photo_urls?: string[];
   public_reporter_name?: string | null; public_occurred_at?: string | null;
+  map_photo_url?: string | null; map_photo_id?: string | null; map_photo_allowed?: boolean;
   assigned_responder?: string; reporter?: { name: string; email: string }; user_id?: number;
   history?: { id: number; status: Status; note: string; created_at: string }[]; confirmations_count: number;
+};
+export type ReportProgress = {
+  status: Status;
+  milestones: Partial<Record<Status, string>>;
+  updates: { id: number; status: Status; note: string; created_at: string }[];
 };
 export type Stats = { total: number; active: number; pending: number; responding: number; resolved: number };
 export type Notice = { id: string; type?: 'report_updated' | 'report_submitted'; data: { report_id: string; reference_number: string; message: string; category_id?: string; assistance_needed?: boolean }; read_at: string | null; created_at: string };

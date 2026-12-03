@@ -17,3 +17,6 @@ h1 { font-size: clamp(1.5rem, 5vw, 2.5rem); line-height: 1.25; overflow-wrap: an
 .incident-details dd { margin: 0; }
 .button { display: inline-block; padding: 12px 20px; border-radius: 12px; background: #19563e; color: white; text-decoration: none; font-weight: 700; margin-top: 16px; }
 a:focus-visible { outline: 3px solid #ad5924; outline-offset: 4px; }
+
+.incident-photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin-block: 18px; }
+.incident-photos img { width: 100%; height: auto; max-height: 360px; object-fit: contain; border-radius: 10px; background: #edf3ed; }

@@ -40,31 +40,22 @@ test('enrollment QR is generated locally and remains usable with large phone tex
   }
 });
 
-test('step-up preserves the pending map and hotline changes, verifies identity and retries once', async ({ page }) => {
+test('an administrator on a restored device saves map and hotline changes without a new sign-in challenge', async ({ page, context }) => {
   await page.goto('/'); await passwordLogin(page); await finishAdminMfa(page);
+  const device = (await context.cookies()).filter(cookie => cookie.name === 'munialert_device');
+  expect(device).toHaveLength(1);
+  await context.clearCookies();
+  await context.addCookies(device);
+  await page.reload();
+  await expect(page.locator('.header-account')).toContainText('Municipal administrator');
   await page.getByRole('button', { name: 'Dynamic settings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Municipal map & emergency hotlines' })).toBeVisible();
-  let writes = 0;
-  await page.route('**/api/admin/settings', async route => {
-    if (route.request().method() !== 'PUT') return route.continue();
-    writes++;
-    if (writes === 1) return route.fulfill({ status: 428, json: { message: 'Verify your identity to continue.', reauthentication_required: true, password_required: true, mfa_required: true } });
-    return route.continue();
-  });
   await page.getByRole('button', { name: 'Save map and hotlines', exact: true }).click();
+  const saved = page.waitForResponse(response => new URL(response.url()).pathname === '/api/admin/settings' && response.request().method() === 'PUT');
   await page.getByRole('dialog', { name: 'Publish map and hotlines?' }).getByRole('button', { name: 'Publish changes', exact: true }).click();
-  const proof = page.getByRole('dialog', { name: 'Verify your identity', exact: true });
-  await proof.getByLabel('Current password', { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
-  await proof.getByRole('button', { name: 'Show current password', exact: true }).click();
-  await expect(proof.getByLabel('Current password', { exact: true })).toHaveAttribute('type', 'text');
-  await proof.getByRole('button', { name: 'Hide current password', exact: true }).click();
-  await expect(proof.getByLabel('Current password', { exact: true })).toHaveAttribute('type', 'password');
-  await proof.getByRole('button', { name: 'Use a recovery code', exact: true }).click();
-  await proof.getByLabel('Recovery code', { exact: true }).fill(process.env.E2E_ADMIN_RECOVERY_CODE!);
-  await proof.getByRole('button', { name: 'Verify identity', exact: true }).click();
-  await expect(proof).toHaveCount(0);
+  expect((await saved).ok()).toBe(true);
   await expect(page.locator('.toast-message.success').filter({ hasText: 'Map and hotlines saved.' })).toBeVisible();
-  expect(writes).toBe(2);
+  await expect(page.getByRole('dialog', { name: 'Verify your identity', exact: true })).toHaveCount(0);
 });
 
 test('recovery fragments are removed before requests and recovery does not reveal account existence', async ({ page }) => {

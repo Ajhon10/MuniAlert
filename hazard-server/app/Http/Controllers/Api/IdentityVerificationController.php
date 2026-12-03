@@ -8,7 +8,6 @@ use App\Services\AccountOnboarding;
 use App\Services\IdentityReviews;
 use App\Services\PhotoStorage;
 use App\Services\SecurityEvents;
-use App\Services\SecuritySessions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +102,6 @@ class IdentityVerificationController extends Controller
     public function image(Request $request, string $identity)
     {
         abort_unless($request->user()->role === 'admin', 403);
-        app(SecuritySessions::class)->requireRecent($request);
         $row = DB::table('identity_verifications')->where('id', $identity)->where('status', 'pending')->where('expires_at', '>', now())->first();
         abort_unless($row && $row->path && Storage::disk('identity')->exists($row->path), 404);
         app(SecurityEvents::class)->record('identity_image_viewed', $request->user(), $request);

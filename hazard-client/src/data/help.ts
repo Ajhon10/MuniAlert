@@ -111,7 +111,7 @@ export const manualSections: ManualSection[] = [
     'Only your own unverified report can be deleted from the interface. Deletion removes its listing; retention and records handling remain the municipality’s responsibility.',
   ], keywords: 'status timeline history notifications inbox resolution resolved closed deleted tracking' },
   { id: 'privacy', audience: 'all', title: 'Understand what stays private', summary: 'Original evidence and exact incident details are protected.', steps: [
-    'Original report titles and descriptions, precise landmarks and coordinates, injury observations, private account/contact information, incident photos and resolution photos are private to the reporter and authorized municipal administrators. Published news can credit your display name and show reviewed incident details; an administrator may withhold your name for safety.',
+    'Original report titles and descriptions, precise landmarks and coordinates, injury observations, private account/contact information, incident photos and resolution photos are private to the reporter and authorized municipal administrators. Use Community news sharing in My reports to choose whether news can show your display name or reviewed incident photos.',
     'Community maps show only fact-checked, accepted incidents in approximate areas. Public news requires a separate published title and summary reviewed by an administrator. Verifying a report does not automatically publish its original description or images.',
     'Comments on public news show the commenter’s account name and text. Do not post victim names, injury details, contact information or other private records in comments.',
     'There is no automatic face blurring or automatic removal of personal information. Avoid collecting unnecessary identifying details, even in private evidence.',
@@ -119,7 +119,7 @@ export const manualSections: ManualSection[] = [
   { id: 'review', audience: 'admin', title: 'Review, verify and coordinate a response', summary: 'Inspect private evidence, priority, location and team assignment.', steps: [
     'Open Review reports and choose a record. Inspect the incident category, time if supplied, private observations, photos, barangay and landmark.',
     'Compare the original GPS, selected pin, accuracy and distance. A large difference is a review prompt, not proof that a report is false. Set independent verified coordinates without replacing original evidence.',
-    'Review and accept each required incident image in Private image authenticity review first. Then use Fact-check incident to record the verification method, internal notes and confirmation that the incident actually happened. Confirm its location and select Verify and accept incident. A response note records later status changes or rejection.',
+    'Use the arrows in Private image authenticity review to inspect each required image. Then use Fact-check incident to record the verification method, internal notes and confirmation that the incident actually happened. Confirm its location and select Verify and accept incident. Verified reports open in a public preview. Choose Edit report to record later status changes or rejection.',
     'Select the responsible department and enter an assigned responder or team before moving to Assigned. Move to Responding as the documented response progresses, then Resolved and Closed.',
     'Record action taken and coordination with other offices in response notes. Notes are private to the reporter and administrators. Closed and rejected records cannot be reopened in the current workflow.',
   ], note: 'Emergency calls and field response must not wait for documentary verification. Assignment in the app does not automatically contact an outside agency.', keywords: 'verification admin priority department police rhu rescue assignment responder severity' },
@@ -133,14 +133,18 @@ export const manualSections: ManualSection[] = [
   { id: 'resolution', audience: 'admin', title: 'Add resolution photos', summary: 'Document action taken with a separate evidence group.', steps: [
     'Open an Assigned, Responding or Resolved report and find Add resolution photos.',
     'Select up to three resolution photos in total for that report. These are separate from the three incident photos. Wait for preparation to finish, then choose Upload resolution photos.',
-    'Check that the saved photos appear under Resolution photos. Add action taken in the response note when updating the report.',
+    'Use the photo review arrows to reach the saved resolution photos. Add action taken in the response note when updating the report.',
   ], note: 'Resolution photos stay private. Do not delay assistance or require unsafe photography to complete a field response.', keywords: 'resolution after evidence upload photo action taken remarks' },
   { id: 'publication', audience: 'admin', title: 'Publish a reviewed community update', summary: 'Create a public summary without exposing original evidence.', steps: [
-    'Open an accepted, fact-checked report in Verified, Assigned, Responding, Resolved or Closed. Find Create community news post or Manage community news post.',
-    'Write the Public title and Public summary with what happened, the response and useful safety advice. Review the preview, incident time, area, priority, office and reference number. The submitter display name is included by default for a new post; uncheck Include the submitter name when attribution could put someone at risk. Email, account ID and contact information are not published. Confirm Reviewed for public sharing.',
-    'Choose Publish news post and confirm publication. The reviewed update, incident details and chosen submitter credit enter the newsfeed and share page; original descriptions and evidence photos remain private.',
-    'Use Unpublish news post to remove the feed entry and share page. Rejection also removes publication. Copies already shared elsewhere may remain. Review public comments separately.',
+    'In Review reports, find the verified incident. Use Create post beside View report. Use Edit post to return to an existing post.',
+    'Write the public title and summary. When the reporter allows photos, select reviewed incident images to appear below the summary. The reporter controls whether their display name appears.',
+    'Review the preview and confirm the text and images are safe to share. Choose Publish news post and confirm publication.',
+    'Use Unpublish news post to remove the feed entry and share page. Rejection also removes publication. Copies already shared elsewhere may remain.',
   ], keywords: 'publish news community summary unpublish privacy moderation' },
+  { id: 'activity-logs', audience: 'admin', title: 'Review workspace activity', summary: 'Find recorded actions from administrators and community members.', steps: [
+    'Open Activity logs from the administrator navigation. On phones, use More to find it.',
+    'Filter by actor role, action or Philippine date. Report actions can display a reference number.',
+  ], keywords: 'activity logs audit history actor date administrator citizen' },
   { id: 'analytics', audience: 'admin', title: 'Chart daily, monthly and yearly reports', summary: 'Category trends and complete PDF, Word and Excel statistics.', steps: [
     'Use the statistics section on Dashboard or open Incident summary. On a phone, open More to find Incident summary. Both pages provide the same chart and export controls.',
     'Choose From date, To date, Daily, Weekly, Monthly or Yearly, and an optional category. Count reports by Date submitted (the default) or Incident date with a submission-time fallback. Select Update summary. Shortcuts show daily counts this month, monthly counts this year or the last five years.',

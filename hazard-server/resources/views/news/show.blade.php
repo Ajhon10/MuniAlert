@@ -27,9 +27,16 @@
             <h1>{{ $report->public_title }}</h1>
             <p class="meta">{{ $report->barangay }} · {{ $report->category->name }} · {{ $report->published_at->timezone('Asia/Manila')->format('j M Y, g:i A') }} PHT</p>
             <p class="summary">{{ $report->public_summary }}</p>
+            @if ($report->newsPhotoUrls())
+                <div class="incident-photos">
+                    @foreach ($report->newsPhotoUrls() as $photo)
+                        <img src="{{ url($photo) }}" alt="Reviewed incident photo {{ $loop->iteration }}" width="480" height="360" loading="lazy">
+                    @endforeach
+                </div>
+            @endif
             <section class="incident-details" aria-label="Incident details">
                 <h2>Incident details</h2>
-                <p>Submitted by <strong>{{ $report->public_reporter_name ?: 'Community member (name withheld)' }}</strong></p>
+                <p>Submitted by <strong>{{ $report->publicReporterName() ?: 'Community member (name withheld)' }}</strong></p>
                 <dl>
                     <div><dt>Hazard</dt><dd>{{ $report->category->name }}</dd></div>
                     <div><dt>Area</dt><dd>{{ $report->barangay }}</dd></div>

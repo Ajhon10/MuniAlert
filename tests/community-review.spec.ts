@@ -17,11 +17,12 @@ async function image(page: Page) {
   return page.evaluate(() => { const canvas = document.createElement('canvas'); canvas.width = canvas.height = 30; canvas.getContext('2d')!.fillRect(0, 0, 30, 30); return canvas.toDataURL('image/png').split(',')[1]!; });
 }
 async function submit(request: APIRequestContext, origin: string, token: string, bytes: string, title: string) {
-  const response = await request.post(`${origin}/api/reports`, { headers: { Authorization: `Bearer ${token}` }, multipart: { category_id: 'fire', title, description: 'PRIVATE synthetic eyewitness details.', address: 'PRIVATE synthetic house address', barangay: 'Anambongan', severity: 'high', selected_latitude: '15.864', selected_longitude: '120.399', location_source: 'manual', location_confirmed: '1', 'photos[0]': { name: 'private-test.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') } } });
+  const response = await request.post(`${origin}/api/reports`, { headers: { Authorization: `Bearer ${token}` }, multipart: { category_id: 'fire', title, description: 'PRIVATE synthetic eyewitness details.', address: 'PRIVATE synthetic house address', barangay: 'Anambongan', severity: 'high', selected_latitude: '15.864', selected_longitude: '120.399', location_source: 'manual', location_confirmed: '1', show_reporter_name: '1', news_photos_allowed: '1', 'photos[0]': { name: 'private-test.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') } } });
   expect(response.status()).toBe(201); return (await response.json()).data.id as string;
 }
 
-test('private submissions become accepted alerts and only an explicit admin post reaches the newsfeed', async ({ page, browser, request, baseURL }) => {
+test('private submissions become accepted alerts and only an explicit admin post reaches the newsfeed', async ({ page, browser, context, request, baseURL }) => {
+  test.setTimeout(100000);
   const origin = `http://127.0.0.1:${process.env.HAZARD_API_PORT || '18000'}`;
   const owner = await register(request, origin, 'ReviewOwner'); const member = await register(request, origin, 'ReviewMember');
   await page.goto('/'); const bytes = await image(page); const privateTitle = `PRIVATE fire review ${Date.now()}`;
@@ -36,36 +37,84 @@ test('private submissions become accepted alerts and only an explicit admin post
     expect((await request.get(`${origin}/api/reports?search=${encodeURIComponent(privateTitle)}`)).ok()).toBe(true);
     expect((await (await request.get(`${origin}/api/reports?search=${encodeURIComponent(privateTitle)}`)).json()).data).toHaveLength(0);
     await login(page, 'admin@munialert.test', process.env.E2E_ADMIN_PASSWORD!); await finishAdminMfa(page);
+    const device = (await context.cookies()).filter(cookie => cookie.name === 'munialert_device');
+    expect(device).toHaveLength(1);
+    await context.clearCookies();
+    await context.addCookies(device);
+    await page.reload();
     await page.getByRole('button', { name: /^Review reports/ }).click();
     await page.getByRole('button', { name: new RegExp(privateTitle) }).click();
     const detail = page.getByRole('dialog', { name: 'Hazard report', exact: true });
     await expect(detail.getByLabel('Public title', { exact: true })).toHaveCount(0);
-    await expect(detail.getByRole('button', { name: 'Verify and accept incident', exact: true })).toBeDisabled();
+    await expect(detail.getByRole('button', { name: 'Verify photos and incident', exact: true })).toBeDisabled();
     await expect(detail.getByText('Not assessed — no automated result', { exact: true })).toBeVisible();
+    const reviewForm = detail.getByRole('form', { name: 'Incident photo 1 review', exact: true });
+    const desktop = page.viewportSize()!;
+    for (const viewport of [desktop, { width: 375, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      await expect.poll(() => reviewForm.evaluate(form => {
+        const card = form.getBoundingClientRect();
+        const heading = form.querySelector('h4')!.getBoundingClientRect();
+        const select = form.querySelector('select')!.getBoundingClientRect();
+        return heading.left - card.left >= 16 && heading.top - card.top >= 16
+          && select.left - card.left >= 16 && card.right - select.right >= 16;
+      })).toBe(true);
+      await reviewForm.screenshot({ path: `test-results/image-review-padded-${viewport.width}.png`, animations: 'disabled' });
+    }
+    await page.setViewportSize(desktop);
     await reviewIncidentImages(page);
+    await expect(page.getByRole('dialog', { name: 'Verify your identity', exact: true })).toHaveCount(0);
     await detail.getByLabel('Verification method', { exact: true }).selectOption('responder_confirmation');
     await detail.getByLabel('Internal verification notes', { exact: true }).fill('PRIVATE fact-check: a municipal responder independently confirmed this fictional incident.');
     await detail.getByRole('checkbox', { name: 'I verified that this incident actually happened.' }).check();
     await detail.getByRole('button', { name: 'Verify and accept incident', exact: true }).click();
     await page.getByRole('dialog', { name: 'Accept this verified incident?' }).getByRole('button', { name: 'Accept incident', exact: true }).click();
-    await expect(detail.getByRole('heading', { name: 'Incident fact-checked and accepted', exact: true })).toBeVisible();
+    await expect(detail.getByRole('article', { name: 'Public preview · verified incident' })).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Save response update' })).toHaveCount(0);
+    await expect(detail.getByLabel('Public title', { exact: true })).toHaveCount(0);
     expect((await (await request.get(`${origin}/api/news?report=${id}`)).json()).data).toHaveLength(0);
     const accepted = await (await request.get(`${origin}/api/reports`)).json();
     expect(accepted.data.some((report: any) => report.id === id)).toBe(true);
     expect(JSON.stringify(accepted)).not.toContain(privateTitle);
     const headline = `Reviewed fire safety update ${Date.now()}`;
-    await detail.getByLabel('Public title', { exact: true }).fill(headline);
-    await detail.getByLabel('Public summary', { exact: true }).fill('The municipality confirmed a fire incident. Keep the area clear for responders.');
-    await expect(detail.getByRole('checkbox', { name: "Include the submitter's display name in the public post." })).toBeChecked();
-    await expect(detail.getByRole('article', { name: 'Public post preview' })).toContainText('ReviewOwner');
-    await detail.getByRole('checkbox', { name: /Reviewed for public sharing/ }).check();
-    await detail.getByRole('button', { name: 'Publish news post', exact: true }).click();
+    await detail.getByRole('button', { name: 'Close dialog' }).click();
+    const create = page.getByRole('button', { name: /^Create post for / }).first();
+    await create.hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Create post');
+    await create.click();
+    const composer = page.getByRole('dialog', { name: 'Create community news post', exact: true });
+    await composer.getByLabel('Public title', { exact: true }).fill(headline);
+    await composer.getByLabel('Public summary', { exact: true }).fill('The municipality confirmed a fire incident. Keep the area clear for responders.');
+    await composer.getByRole('checkbox', { name: 'Include reviewed incident photo 1' }).check();
+    const preview = composer.getByRole('article', { name: 'Public preview · verified incident' });
+    await expect(preview).toContainText('ReviewOwner');
+    await expect(preview.getByRole('img', { name: 'Incident evidence photo 1' })).toBeVisible();
+    await composer.getByRole('checkbox', { name: /I checked the title/ }).check();
+    await composer.getByRole('button', { name: 'Publish news post', exact: true }).click();
     await page.getByRole('dialog', { name: 'Publish this news post?' }).getByRole('button', { name: 'Publish post', exact: true }).click();
-    await expect(detail.getByRole('heading', { name: 'Manage community news post' })).toBeVisible();
+    await expect(composer).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Edit post for / }).first()).toBeVisible();
+    await page.setViewportSize({ width: 375, height: 800 });
+    const mobileEdit = page.locator('.mobile-report-list').getByRole('button', { name: /^Edit post for / }).first();
+    await expect(mobileEdit).toBeVisible();
+    await mobileEdit.click();
+    const editPost = page.getByRole('dialog', { name: 'Edit community news post', exact: true });
+    await expect(editPost.getByLabel('Public title', { exact: true })).toHaveValue(headline);
+    await editPost.getByRole('button', { name: 'Close dialog' }).click();
+    await page.setViewportSize(desktop);
+    await page.getByRole('button', { name: 'Activity logs', exact: true }).click();
+    const activity = page.getByRole('region', { name: 'Workspace activity logs' });
+    await expect(activity.getByRole('row').filter({ hasText: 'Published or updated news post' }).first()).toBeVisible();
+    await activity.getByLabel('Actor role').selectOption('citizen');
+    await activity.getByRole('combobox', { name: 'Action', exact: true }).selectOption('Submitted hazard report');
+    await expect(activity.getByRole('row').filter({ hasText: 'ReviewOwner' }).filter({ hasText: 'Submitted hazard report' }).first()).toContainText('Submitted hazard report');
     await community.getByRole('button', { name: 'Verified news', exact: true }).click();
     const article = community.locator('.news-card').filter({ has: community.getByRole('heading', { name: headline, exact: true }) });
     await expect(article).toBeVisible(); await expect(article).not.toContainText('PRIVATE');
     await expect(article.locator('.news-reporter')).toContainText('ReviewOwner');
+    const publicImage = article.getByRole('img', { name: 'Reviewed incident photo 1' });
+    await expect.poll(() => publicImage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(article.locator('p + .post-images')).toHaveCount(1);
     await expect(article.locator('.news-facts')).toContainText('Anambongan');
     await expect(article.locator('.news-facts')).toContainText('Incident time');
     await expect(article).not.toContainText(owner.email);
@@ -100,6 +149,22 @@ test('private submissions become accepted alerts and only an explicit admin post
     await expect(fire).toContainText('Firewatch Scout');
     await accountOption(community, 'My profile');
     await expect(community.locator('.hazard-achievement-track.fire')).toContainText('0 accepted reports');
+    await navigateWorkspace(mine, 'My reports');
+    await mine.getByRole('button', { name: new RegExp(privateTitle) }).click();
+    const sharing = mine.getByRole('dialog', { name: 'Hazard report', exact: true });
+    for (const label of ['Show my display name in community news.', 'Allow reviewed incident photos in community news.']) {
+      const saved = mine.waitForResponse(response => response.request().method() === 'PATCH' && response.url().endsWith('/post-preferences'));
+      const permission = sharing.getByRole('checkbox', { name: label, exact: true });
+      await expect(permission).toBeChecked();
+      await permission.uncheck();
+      expect((await saved).ok()).toBe(true);
+      await expect(permission).not.toBeChecked();
+    }
+    const anonymous = await request.get(origin + '/api/news?report=' + id);
+    const anonymousReport = (await anonymous.json()).data[0].report;
+    expect(anonymousReport.public_reporter_name).toBeNull();
+    expect(anonymousReport.news_photo_urls).toEqual([]);
+    expect(await (await request.get(publicUrl)).text()).not.toContain('ReviewOwner');
   } finally { await outsider.close(); await ownerBrowser.close(); }
 });
 

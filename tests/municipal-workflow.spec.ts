@@ -1,4 +1,4 @@
-import { test, expect, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, reviewIncidentImages, accountOption } from './fixtures';
+import { test, expect, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, accountOption, useStableBaseMap } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function signIn(page: Page, email: string, password: string) {
@@ -11,8 +11,9 @@ async function signIn(page: Page, email: string, password: string) {
   await expect(dialog).toHaveCount(0);
 }
 
-test('municipal lifecycle reaches the citizen inbox, profile edits persist, and unverified deletion works', async ({ page, request }) => {
-  test.setTimeout(120000);
+test('municipal lifecycle reaches the citizen inbox and community map, and unverified deletion works', async ({ page, request, browser, baseURL }) => {
+  test.setTimeout(150000);
+  await useStableBaseMap(page);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const origin = `http://127.0.0.1:${process.env.HAZARD_API_PORT || '18000'}`;
@@ -32,7 +33,9 @@ test('municipal lifecycle reaches the citizen inbox, profile edits persist, and 
   for (const title of ['Municipal lifecycle test hazard', 'Unverified deletion test hazard']) {
     const response = await request.post(`${origin}/api/reports`, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-      multipart: { category_id: 'tree', title, description: 'Synthetic hazard used only in isolated browser verification.', address: 'Test Road', barangay: 'Anambongan', severity: 'high', selected_latitude: '14.5995', selected_longitude: '120.9842', location_source: 'manual', location_confirmed: '1', 'photos[0]': { name: 'hazard.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') } },
+      multipart: { category_id: 'tree', title, description: 'Synthetic hazard used only in isolated browser verification.', address: 'Test Road', barangay: 'Anambongan', severity: 'high', selected_latitude: '15.864', selected_longitude: '120.399', location_source: 'manual', location_confirmed: '1', map_photo_allowed: '1',
+        'photos[0]': { name: 'hazard.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') },
+        'photos[1]': { name: 'hazard-second.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') } },
     });
     expect(response.status()).toBe(201);
     reports.push((await response.json()).data);
@@ -42,34 +45,104 @@ test('municipal lifecycle reaches the citizen inbox, profile edits persist, and 
   await page.getByRole('button', { name: /Municipal lifecycle test hazard/ }).click();
   const detail = page.getByRole('dialog', { name: 'Hazard report', exact: true });
   await expect(detail.getByRole('heading', { name: 'Report timeline' })).toBeVisible();
-  await detail.getByLabel('Verified latitude', { exact: true }).fill('14.6001');
-  await detail.getByLabel('Verified longitude', { exact: true }).fill('120.9843');
+  await expect(detail.getByLabel('Verified latitude', { exact: true })).toHaveCount(0);
+  await expect(detail.getByLabel('Verified longitude', { exact: true })).toHaveCount(0);
+  const style = detail.getByRole('combobox', { name: 'Location map style' });
+  await expect(style).toBeVisible();
+  expect((await style.boundingBox())!.height).toBeLessThanOrEqual(44);
+  const canvas = detail.locator('.picker-map canvas');
+  const pin = detail.locator('.picker-map .maplibregl-marker');
+  await expect(pin).toBeVisible();
+  const originalPin = await pin.getAttribute('style');
+  await canvas.click({ position: { x: 175, y: 110 } });
+  await expect(pin).not.toHaveAttribute('style', originalPin!);
+  let verifiedPoint: { verified_latitude: number; verified_longitude: number };
   for (const status of ['under_verification', 'verified', 'assigned', 'responding', 'resolved', 'closed']) {
     if (status === 'verified') {
-      await reviewIncidentImages(page);
-    await detail.getByLabel('Verification method', { exact: true }).selectOption('responder_confirmation');
+      const imageReview = detail.getByRole('form', { name: 'Incident photo 1 review', exact: true });
+      await expect(imageReview.getByLabel('Image review notes', { exact: true })).not.toHaveAttribute('required', '');
+      await expect(imageReview.locator('option[value=accepted_evidence]')).toContainText('✓');
+      await expect(imageReview.locator('option[value=suspected_ai]')).toContainText('✕');
+      await expect(imageReview.locator('option[value=inconclusive]')).toContainText('◷');
+      await detail.getByLabel('Verification method', { exact: true }).selectOption('responder_confirmation');
       await detail.getByLabel('Internal verification notes', { exact: true }).fill('A municipal responder independently checked this fictional incident.');
       await detail.getByRole('checkbox', { name: 'I verified that this incident actually happened.' }).check();
-      await detail.getByRole('button', { name: 'Verify and accept incident', exact: true }).click();
+      const verify = detail.getByRole('button', { name: 'Verify photos and incident', exact: true });
+      await expect(verify).toBeDisabled();
+      await detail.getByRole('checkbox', { name: /I accept all remaining incident photos as supporting evidence/ }).check();
+      await verify.click();
       await page.getByRole('dialog', { name: 'Accept this verified incident?' }).getByRole('button', { name: 'Accept incident', exact: true }).click();
-      await expect(detail.locator('.detail-badges .status')).toHaveClass('status verified');
+      const preview = detail.getByRole('article', { name: 'Public preview · verified incident' });
+      await expect(preview.locator('[aria-current="step"]')).toHaveText(/Verified/);
+      await expect(detail.getByRole('combobox', { name: 'Status', exact: true })).toHaveCount(0);
+      await expect(detail.getByRole('button', { name: 'Save response update' })).toHaveCount(0);
+      await detail.getByRole('button', { name: 'Edit report', exact: true }).click();
+      await expect(detail.getByRole('heading', { name: 'Private report details' })).toBeFocused();
+      await expect(detail.getByText(/Last decision: accepted evidence/)).toHaveCount(1);
+      await detail.getByRole('button', { name: 'Next photo', exact: true }).click();
+      await expect(detail.getByRole('form', { name: 'Incident photo 2 review' }).getByText(/Last decision: accepted evidence/)).toBeVisible();
+      const mapPhoto = detail.getByLabel('Photo for the community map', { exact: true });
+      await mapPhoto.selectOption({ label: 'Incident photo 1' });
+      await detail.getByRole('checkbox', { name: 'I reviewed this image and confirm it can be shared publicly.' }).check();
+      await detail.getByRole('button', { name: 'Publish map photo', exact: true }).click();
+      await expect(detail.getByText('Photo thumbnail published to the community map.', { exact: true })).toBeVisible();
+      await expect(detail.getByRole('combobox', { name: 'Status', exact: true })).toBeVisible();
       continue;
     }
+    const edit = detail.getByRole('button', { name: 'Edit report', exact: true });
+    if (await edit.count()) await edit.click();
     if (status === 'resolved') {
       await detail.getByLabel('Resolution evidence', { exact: true }).setInputFiles({ name: 'resolution.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
       await detail.getByRole('button', { name: 'Upload resolution photos', exact: true }).click();
       await expect(detail.getByText('Resolution photos saved privately.', { exact: true })).toBeVisible();
+      await detail.getByRole('button', { name: 'Next photo', exact: true }).click();
+      await detail.getByRole('button', { name: 'Next photo', exact: true }).click();
       await expect(detail.getByRole('img', { name: 'Resolution evidence photo 1' })).toBeVisible();
     }
     await detail.getByRole('combobox', { name: 'Status', exact: true }).selectOption(status);
     await detail.getByLabel('Assigned responder or team').fill('Isolated engineering team');
     await detail.getByLabel('Response update').fill(`Municipal test transition to ${status}.`);
+    if (status === 'responding') {
+      await detail.getByLabel('Community update (optional)', { exact: true }).fill('The crew is clearing the road.');
+    }
     await detail.getByRole('button', { name: 'Save response update', exact: true }).click();
+    const saved = page.waitForResponse(response => response.request().method() === 'PATCH' && response.url().endsWith('/api/reports/' + reports[0].id));
     await page.getByRole('dialog', { name: 'Save municipal response?' }).getByRole('button', { name: 'Save response', exact: true }).click();
+    expect((await saved).ok()).toBe(true);
+    verifiedPoint = (await (await saved).json()).data;
+    expect(verifiedPoint.verified_latitude).not.toBe(15.864);
     await expect(page.getByRole('dialog', { name: 'Save municipal response?' })).toHaveCount(0);
-    await expect(detail.locator('.detail-badges .status')).toHaveClass(`status ${status}`);
+    if (status === 'under_verification') await expect(detail.locator('.detail-badges .status')).toHaveClass(`status ${status}`);
   }
   await expect(detail.getByRole('heading', { name: 'Municipal response' })).toHaveCount(0);
+  await expect(detail.getByRole('article', { name: 'Public preview · verified incident' }).locator('[aria-current="step"]')).toHaveText(/Closed/);
+  const community = await browser.newContext({ baseURL });
+  try {
+    const map = await community.newPage();
+    await useStableBaseMap(map);
+    await map.goto('/?view=map');
+    await map.getByRole('combobox', { name: 'Map hazard category', exact: true }).selectOption('tree');
+    const marker = map.locator('.map-pin').filter({ visible: true }).and(map.getByRole('button', { name: 'Fallen tree: Fallen tree report', exact: true })).first();
+    await marker.focus();
+    const preview = map.getByRole('tooltip').filter({ hasText: 'Fallen tree report' });
+    await expect(preview).toContainText('Closed');
+    await marker.press('Escape');
+    await expect(preview).toHaveCount(0);
+    await marker.hover();
+    const image = preview.getByRole('img', { name: 'Reported hazard at the incident site', exact: true });
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+    await marker.click();
+    const communityReport = map.getByRole('dialog', { name: 'Hazard report', exact: true });
+    await expect(communityReport).toContainText(reports[0].reference_number);
+    const progress = communityReport.getByRole('region', { name: 'Resolution progress', exact: true });
+    await expect(progress.locator('[aria-current="step"]')).toContainText('Closed');
+    await expect(progress.getByText('The crew is clearing the road.', { exact: true })).toBeVisible();
+    await expect(progress.locator('time')).toHaveCount(6);
+    await expect(communityReport).not.toContainText('Municipal test transition');
+    await expect(communityReport).not.toContainText('Isolated engineering team');
+  } finally {
+    await community.close();
+  }
   await detail.getByRole('button', { name: 'Close dialog' }).click();
   await accountOption(page, 'Log out');
   await page.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign out', exact: true }).click();
@@ -81,7 +154,7 @@ test('municipal lifecycle reaches the citizen inbox, profile edits persist, and 
   await expect(page.locator('.notification-row.unread')).toHaveCount(0);
   await page.locator('.notification-row').first().click();
   await expect(detail.locator('.detail-badges .status')).toHaveText('Closed');
-  await expect(detail.locator('.location-evidence')).toContainText('14.600100, 120.984300');
+  await expect(detail.locator('.location-evidence')).toContainText(verifiedPoint!.verified_latitude.toFixed(6) + ', ' + verifiedPoint!.verified_longitude.toFixed(6));
   await expect(detail.getByRole('img', { name: 'Resolution evidence photo 1' })).toBeVisible();
   await detail.getByRole('button', { name: 'Close dialog' }).click();
   await accountOption(page, 'My profile');

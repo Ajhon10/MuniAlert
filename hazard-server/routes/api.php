@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AccountPreferencesController;
 use App\Http\Controllers\Api\AccountRecoveryController;
 use App\Http\Controllers\Api\AccountSecurityController;
+use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AdminAccountController;
 use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
@@ -15,8 +16,10 @@ use App\Http\Controllers\Api\ImageReviewController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PolicyController;
 use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\ReportMapPhotoController;
 use App\Http\Controllers\Api\ReportPublicationController;
 use App\Http\Controllers\Api\ReportVerificationController;
+use App\Http\Middleware\RecordWorkspaceActivity;
 use App\Http\Middleware\RefreshMobileSession;
 use App\Http\Middleware\RequireSecureAccount;
 use App\Http\Middleware\RequireVerifiedReporter;
@@ -49,6 +52,9 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
     Route::post('auth/recovery/code', [AccountRecoveryController::class, 'codeReset'])->middleware('throttle:5,1,recovery-code');
     Route::get('stats', [ReportController::class, 'stats']);
     Route::get('reports', [ReportController::class, 'index']);
+    Route::get('reports/{report}/progress', [ReportController::class, 'progress'])->whereUuid('report');
+    Route::get('reports/{report}/map-photo', [ReportMapPhotoController::class, 'show'])->whereUuid('report');
+    Route::get('reports/{report}/news-photo/{photo}', [ReportPublicationController::class, 'photo'])->whereUuid(['report', 'photo']);
     Route::get('settings', [CommunityController::class, 'settings']);
     Route::get('dashboard-background/{id}', [DashboardBackgroundController::class, 'show'])->whereUuid('id');
     Route::get('badges', [CommunityController::class, 'badges']);
@@ -57,12 +63,13 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
     Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1,auth-login');
     Route::post('auth/register', [AuthController::class, 'register'])->middleware('throttle:5,1,auth-register');
     Route::post('auth/mfa/verify', [AccountSecurityController::class, 'verify'])->middleware('throttle:10,1,mfa-verify');
-    Route::middleware(['auth:sanctum', RequireSecureAccount::class, RefreshMobileSession::class])->group(function () {
+    Route::middleware(['auth:sanctum', RequireSecureAccount::class, RefreshMobileSession::class, RecordWorkspaceActivity::class])->group(function () {
         Route::get('security/status', [AccountSecurityController::class, 'status']);
         Route::get('account/verification', [IdentityVerificationController::class, 'status']);
         Route::post('account/policies', [IdentityVerificationController::class, 'accept']);
         Route::post('account/identity', [IdentityVerificationController::class, 'store'])->middleware('throttle:3,60,identity-upload');
         Route::delete('account/identity', [IdentityVerificationController::class, 'withdraw']);
+        Route::get('admin/activity-logs', [ActivityLogController::class, 'index']);
         Route::get('admin/accounts', [AdminAccountController::class, 'index']);
         Route::post('admin/accounts', [AdminAccountController::class, 'store'])->middleware('throttle:5,1,admin-create');
         Route::post('admin/accounts/{administrator}/enrollment', [AdminAccountController::class, 'enrollment'])->whereNumber('administrator')->middleware('throttle:5,1,admin-enrollment');
@@ -95,6 +102,7 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
         Route::get('admin/analytics/export/{format}', [AnalyticsController::class, 'export'])->whereIn('format', ['pdf', 'docx', 'xlsx'])->middleware('throttle:6,1,statistics-export');
         Route::get('admin/stats', [ReportController::class, 'stats'])->name('reports.admin.stats');
         Route::post('admin/reports/{report}/verify', [ReportVerificationController::class, 'store'])->name('reports.verify');
+        Route::put('admin/reports/{report}/map-photo', [ReportMapPhotoController::class, 'update'])->whereUuid('report');
         Route::post('admin/reports/{report}/photos/{photo}/review', [ImageReviewController::class, 'store'])->whereUuid('photo');
         Route::post('admin/reports/{report}/post', [ReportPublicationController::class, 'store'])->name('reports.publish');
         Route::delete('admin/reports/{report}/post', [ReportPublicationController::class, 'destroy'])->name('reports.unpublish');
@@ -102,6 +110,8 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
         Route::post('reports/nearby', [ReportController::class, 'nearby'])->middleware([RequireVerifiedReporter::class, 'throttle:10,1,report-nearby']);
         Route::get('reports/{report}', [ReportController::class, 'show'])->whereUuid('report')->name('reports.show');
         Route::patch('reports/{report}', [ReportController::class, 'update'])->name('reports.update');
+        Route::patch('reports/{report}/post-preferences', [ReportPublicationController::class, 'preferences'])->whereUuid('report');
+        Route::patch('reports/{report}/map-photo-permission', [ReportMapPhotoController::class, 'permission'])->whereUuid('report');
         Route::get('reports/{report}/photos/{photo}', [EvidenceController::class, 'show']);
         Route::post('reports/{report}/resolution-photos', [EvidenceController::class, 'store'])->middleware('throttle:10,1,resolution-upload');
         Route::post('reports/{report}/confirm', [ReportController::class, 'confirm'])->middleware(RequireVerifiedReporter::class);

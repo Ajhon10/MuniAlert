@@ -17,7 +17,9 @@ const municipality = JSON.parse(readFileSync(resolve(root, 'hazard-client/src/co
 const serverScope = spawnSync(php, ['-r', 'echo json_encode(require "hazard-server/config/municipality.php");'], { cwd: root, encoding: 'utf8' });
 if (serverScope.status !== 0 || JSON.stringify(JSON.parse(serverScope.stdout).barangays) !== JSON.stringify(municipality.barangays)) throw Error('Client/server Basista coverage differs.');
 const boundaryDir = resolve(root, 'hazard-client/public/boundaries');
-const features = JSON.parse(readFileSync(resolve(boundaryDir, 'basista-barangays.geojson'), 'utf8')).features;
+const barangayBoundary = readFileSync(resolve(boundaryDir, 'basista-barangays.geojson'));
+const features = JSON.parse(barangayBoundary).features;
+if (!barangayBoundary.equals(readFileSync(resolve(root, 'hazard-server/resources/data/basista-barangays.geojson')))) throw Error('The report service boundary differs from the bundled Basista barangay map.');
 if (features.length !== 13 || JSON.stringify(features.map(feature => feature.properties.name).sort()) !== JSON.stringify([...municipality.barangays].sort())) throw Error('Basista boundary names do not match the 13 approved barangays.');
 for (const output of JSON.parse(readFileSync(resolve(boundaryDir, 'provenance.json'), 'utf8')).outputs) if (createHash('sha256').update(readFileSync(resolve(boundaryDir, output.file))).digest('hex') !== output.sha256) throw Error(`Boundary provenance mismatch: ${output.file}`);
 const routeResult = spawnSync(php, ['hazard-server/artisan', 'route:list', '--json', '--path=api'], { cwd: root, encoding: 'utf8' });
