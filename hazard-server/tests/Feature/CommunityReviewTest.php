@@ -4,8 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\HazardReport;
 use App\Models\User;
+use App\Services\PhotoStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CommunityReviewTest extends TestCase
@@ -38,6 +41,99 @@ class CommunityReviewTest extends TestCase
     private function postData(): array
     {
         return ['public_title' => 'Verified fire response update', 'public_summary' => 'The municipal team has confirmed a fire incident. Keep access clear for responders.', 'privacy_reviewed' => true];
+    }
+
+    public function test_community_progress_is_available_after_verification_and_only_shows_explicit_public_notes(): void
+    {
+        $owner = User::factory()->verifiedReporter()->create();
+        $report = $this->record($owner);
+        $url = '/api/reports/'.$report->id;
+        $this->getJson($url.'/progress')->assertNotFound();
+        $this->authenticateUser(User::factory()->verifiedReporter()->create(['role' => 'admin']));
+        $update = [
+            'status' => 'under_verification', 'severity' => 'moderate', 'department_id' => 'fire',
+            'note' => 'PRIVATE responder coordination note', 'assigned_responder' => 'PRIVATE TEAM',
+            'public_progress_note' => 'A crew is checking the access road.',
+        ];
+        $this->patchJson($url, $update)->assertUnprocessable()->assertJsonValidationErrors('public_progress_note');
+        $this->postJson('/api/admin/reports/'.$report->id.'/verify', $this->verification())->assertOk();
+        $this->patchJson($url, [...$update, 'status' => 'assigned'])->assertOk();
+        foreach (['responding', 'resolved', 'closed'] as $status) {
+            $this->patchJson($url, [...$update, 'status' => $status, 'public_progress_note' => null])->assertOk();
+        }
+
+        $this->authenticateUser(User::factory()->verifiedReporter()->create());
+        $this->getJson($url)->assertForbidden();
+        $this->getJson($url.'/progress')->assertOk()
+            ->assertJsonPath('status', 'closed')
+            ->assertJsonStructure(['milestones' => ['verified', 'assigned', 'responding', 'resolved', 'closed']])
+            ->assertJsonCount(1, 'updates')
+            ->assertJsonPath('updates.0.note', 'A crew is checking the access road.')
+            ->assertJsonMissingPath('updates.0.actor_id')
+            ->assertDontSee('PRIVATE');
+        $this->getJson('/api/news')->assertJsonCount(0, 'data');
+    }
+
+    public function test_only_a_privacy_reviewed_incident_thumbnail_can_be_shared_and_revoked(): void
+    {
+        Storage::fake('evidence');
+        config(['hazards.photo_disk' => 'evidence']);
+        $owner = User::factory()->verifiedReporter()->create();
+        $report = $this->record($owner, status: 'verified', accepted: true);
+        $other = $this->record($owner, status: 'verified', accepted: true);
+        $bytes = app(PhotoStorage::class)->store(UploadedFile::fake()->image('PRIVATE-name.png', 600, 300));
+        $accepted = ['review_verdict' => 'accepted_evidence', 'reviewed_at' => now(), 'reviewed_assessment_version' => 0];
+        $photo = $report->photos()->create([...$bytes, ...$accepted, 'photo_type' => 'incident']);
+        $resolution = $report->photos()->create([...$bytes, ...$accepted, 'photo_type' => 'resolution']);
+        $unreviewed = $report->photos()->create([...$bytes, 'photo_type' => 'incident']);
+        $foreign = $other->photos()->create([...$bytes, ...$accepted, 'photo_type' => 'incident']);
+        $url = '/api/reports/'.$report->id;
+        $map = $url.'/map-photo';
+        $publication = '/api/admin/reports/'.$report->id.'/map-photo';
+        $this->get($map)->assertNotFound();
+
+        $this->authenticateUser($owner);
+        $this->putJson($publication, ['photo_id' => $photo->id, 'privacy_reviewed' => true])->assertForbidden();
+        $admin = User::factory()->verifiedReporter()->create(['role' => 'admin']);
+        $this->authenticateUser($admin);
+        $this->putJson($publication, ['photo_id' => $photo->id])->assertUnprocessable();
+        $this->putJson($publication, ['photo_id' => $photo->id, 'privacy_reviewed' => true])->assertUnprocessable();
+        $this->patchJson($url.'/map-photo-permission', ['allowed' => true])->assertForbidden();
+        $this->authenticateUser($owner);
+        $this->patchJson($url.'/map-photo-permission', ['allowed' => true])->assertOk()->assertJsonPath('map_photo_allowed', true);
+        $this->authenticateUser($admin);
+        foreach ([$resolution, $foreign, $unreviewed] as $invalid) {
+            $this->putJson($publication, ['photo_id' => $invalid->id, 'privacy_reviewed' => true])
+                ->assertUnprocessable()->assertJsonValidationErrors('photo_id');
+        }
+        $this->putJson($publication, ['photo_id' => $photo->id, 'privacy_reviewed' => true])->assertOk()->assertJsonPath('map_photo_url', $map);
+
+        $this->authenticateUser(User::factory()->verifiedReporter()->create());
+        $this->getJson('/api/reports?search='.$report->reference_number)->assertOk()->assertJsonPath('data.0.map_photo_url', $map)
+            ->assertJsonMissingPath('data.0.map_photo_id')->assertJsonCount(0, 'data.0.photos');
+        $this->get($url.'/photos/'.$photo->id)->assertForbidden();
+        $thumb = $this->get($map)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->assertStringContainsString('no-store', $thumb->headers->get('Cache-Control'));
+        $this->assertSame([480, 240], array_slice(getimagesizefromstring($thumb->getContent()), 0, 2));
+
+        $this->authenticateUser($admin);
+        $this->putJson($publication, ['photo_id' => null])->assertOk()->assertJsonPath('map_photo_url', null);
+        $this->get($map)->assertNotFound();
+        $this->putJson($publication, ['photo_id' => $photo->id, 'privacy_reviewed' => true])->assertOk();
+        $this->postJson('/api/admin/reports/'.$report->id.'/photos/'.$photo->id.'/review', [
+            'assessment_version' => 0, 'verdict' => 'inconclusive', 'confirmed_reviewed' => true,
+        ])->assertOk();
+        $this->get($map)->assertNotFound();
+        $this->assertNull($report->fresh()->map_photo_id);
+        $this->putJson($publication, ['photo_id' => $foreign->id, 'privacy_reviewed' => true])->assertUnprocessable();
+        $this->putJson($publication, ['photo_id' => $resolution->id, 'privacy_reviewed' => true])->assertUnprocessable();
+        $this->postJson('/api/admin/reports/'.$report->id.'/photos/'.$photo->id.'/review', [
+            'assessment_version' => 0, 'verdict' => 'accepted_evidence', 'confirmed_reviewed' => true,
+        ])->assertOk();
+        $this->putJson($publication, ['photo_id' => $photo->id, 'privacy_reviewed' => true])->assertOk();
+        $this->authenticateUser($owner);
+        $this->patchJson($url.'/map-photo-permission', ['allowed' => false])->assertOk()->assertJsonPath('map_photo_url', null);
+        $this->get($map)->assertNotFound();
     }
 
     public function test_lists_statistics_search_and_nearby_never_reveal_unaccepted_submissions(): void
@@ -198,8 +294,17 @@ class CommunityReviewTest extends TestCase
         $this->authenticateUser(User::factory()->verifiedReporter()->create(['role' => 'admin']));
         $post = '/api/admin/reports/'.$report->id.'/post';
         $this->postJson($post, $this->postData())->assertOk()->assertJsonPath('data.public_reporter_name', null);
-        $this->postJson($post, [...$this->postData(), 'include_reporter_name' => 'invalid'])->assertUnprocessable();
-        $this->postJson($post, [...$this->postData(), 'include_reporter_name' => true, 'public_reporter_name' => 'Forged attribution', 'public_occurred_at' => '2000-01-01'])->assertOk()->assertJsonPath('data.public_reporter_name', $name);
+        $prefs = '/api/reports/'.$report->id.'/post-preferences';
+        $this->postJson($post, [...$this->postData(), 'include_reporter_name' => true, 'public_reporter_name' => 'Forged attribution'])
+            ->assertOk()->assertJsonPath('data.public_reporter_name', null);
+        $this->patchJson($prefs, ['show_reporter_name' => true, 'news_photos_allowed' => false])->assertForbidden();
+
+        $this->authenticateUser($owner);
+        $this->patchJson($prefs, ['show_reporter_name' => true])->assertOk()
+            ->assertJsonPath('data.news_photos_allowed', false);
+        $this->authenticateUser(User::factory()->verifiedReporter()->create(['role' => 'admin']));
+        $this->postJson($post, [...$this->postData(), 'include_reporter_name' => false, 'public_reporter_name' => 'Forged attribution', 'public_occurred_at' => '2000-01-01'])
+            ->assertOk()->assertJsonPath('data.public_reporter_name', $name);
         $this->assertTrue($report->fresh()->public_occurred_at->equalTo($report->occurred_at));
         $owner->update(['name' => 'Changed private account name']);
         $report->forceFill(['occurred_at' => '2026-11-08 01:00:00'])->save();
@@ -209,12 +314,58 @@ class CommunityReviewTest extends TestCase
         $this->assertStringStartsWith('2026-11-09', $item['public_occurred_at']);
         $this->get('/news/'.$report->id)->assertOk()->assertSee('&lt;b&gt;Fixture Reporter&lt;/b&gt;', false)->assertDontSee($name, false)
             ->assertSee('Incident details')->assertSee('Priority')->assertDontSee($owner->email)->assertDontSee('PRIVATE_RAW_DETAILS');
-        $this->postJson($post, [...$this->postData(), 'include_reporter_name' => false])->assertOk();
+        $this->authenticateUser($owner);
+        $this->patchJson($prefs, ['show_reporter_name' => false, 'news_photos_allowed' => false])->assertOk();
         $this->getJson('/api/news?report='.$report->id)->assertJsonPath('data.0.report.public_reporter_name', null);
         $this->get('/news/'.$report->id)->assertSee('Community member (name withheld)')->assertDontSee('Fixture Reporter');
+        $this->authenticateUser(User::factory()->verifiedReporter()->create(['role' => 'admin']));
         $this->deleteJson($post)->assertOk();
         $this->assertNull($report->fresh()->public_reporter_name);
         $this->assertNull($report->fresh()->public_occurred_at);
         $this->get('/news/'.$report->id)->assertNotFound();
+    }
+
+    public function test_news_photos_require_reporter_permission_and_current_review_and_stop_after_revocation(): void
+    {
+        Storage::fake('evidence');
+        config(['hazards.photo_disk' => 'evidence']);
+        $owner = User::factory()->verifiedReporter()->create();
+        $admin = User::factory()->verifiedReporter()->create(['role' => 'admin']);
+        $report = $this->record($owner, status: 'verified', accepted: true);
+        $foreignReport = $this->record($owner, status: 'verified', accepted: true);
+        $stored = app(PhotoStorage::class)->store(UploadedFile::fake()->image('private-image.png', 600, 300));
+        $reviewed = [...$stored, 'review_verdict' => 'accepted_evidence', 'reviewed_at' => now(), 'reviewed_assessment_version' => 0, 'photo_type' => 'incident'];
+        $photo = $report->photos()->create($reviewed);
+        $second = $report->photos()->create($reviewed);
+        $resolution = $report->photos()->create([...$reviewed, 'photo_type' => 'resolution']);
+        $foreign = $foreignReport->photos()->create($reviewed);
+        $post = '/api/admin/reports/'.$report->id.'/post';
+        $preferences = '/api/reports/'.$report->id.'/post-preferences';
+        $url = '/api/reports/'.$report->id.'/news-photo/'.$photo->id;
+        $secondUrl = '/api/reports/'.$report->id.'/news-photo/'.$second->id;
+        $this->get($url)->assertNotFound();
+        $this->authenticateUser($admin);
+        $this->postJson($post, [...$this->postData(), 'news_photo_ids' => [$photo->id]])->assertUnprocessable();
+        $this->authenticateUser($owner);
+        $this->patchJson($preferences, ['show_reporter_name' => false, 'news_photos_allowed' => true])->assertOk();
+        $this->authenticateUser($admin);
+        foreach ([$foreign->id, $resolution->id] as $id) {
+            $this->postJson($post, [...$this->postData(), 'news_photo_ids' => [$id]])->assertUnprocessable();
+        }
+        $this->postJson($post, [...$this->postData(), 'news_photo_ids' => [$photo->id, $second->id]])->assertOk();
+        $this->getJson('/api/news?report='.$report->id)->assertJsonPath('data.0.report.news_photo_urls', [$url, $secondUrl])
+            ->assertJsonMissingPath('data.0.report.news_photo_ids')->assertJsonCount(0, 'data.0.report.photos');
+        $this->get('/news/'.$report->id)->assertOk()->assertSee($secondUrl);
+        $image = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->assertStringContainsString('no-store', $image->headers->get('Cache-Control'));
+        $review = '/api/admin/reports/'.$report->id.'/photos/'.$photo->id.'/review';
+        $this->postJson($review, ['verdict' => 'suspected_ai', 'assessment_version' => 0, 'confirmed_reviewed' => true])->assertOk();
+        $this->get($url)->assertNotFound();
+        $this->get($secondUrl)->assertOk();
+        $this->authenticateUser($owner);
+        $this->patchJson($preferences, ['news_photos_allowed' => false])->assertOk()
+            ->assertJsonPath('data.show_reporter_name', false);
+        $this->get($secondUrl)->assertNotFound();
+        $this->getJson('/api/news?report='.$report->id)->assertJsonCount(0, 'data.0.report.news_photo_urls');
     }
 }

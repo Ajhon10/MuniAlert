@@ -9,7 +9,7 @@
 - **Show hazard type** filters map markers to Fire, Road accident, Flooding or another catalog category. It shares the dashboard's category state and server query. Search/status filters still apply; expanding the map retains filters. Empty matches offer a category reset and disable Fit reports.
 - **Basista area** returns to the service area. **Fit reports** fits the loaded report page. Counts and map-page controls identify paginated results; the map does not imply every report is loaded at once.
 - Map style changes preserve the camera, incident pin, original GPS and report markers, and reinstall enabled overlays. A compact selector is also available on location maps. Errors offer a retry or another style; maps do not affect submission confirmation.
-- New reports choose from the 13-barangay list, enforced by the API. Case/ASCII variants normalize, including `Osmena Sr.` → `Osmeña Sr.`. Other barangay names receive a validation error. A pin outside the reference extent prompts review; approximate borders are not used as a legal geofence.
+- New reports choose from the 13-barangay list, enforced by the API. Case and ASCII variants normalize to the canonical name. As of 3 December 2026, both submission and nearby lookup reject pins outside the bundled reference polygons. The boundary defines reporting coverage for the application. Municipal boundary acceptance remains pending.
 - The additive camera migration changes only the previous generic Manila center and preserves customized settings. The existing local application retained all four accounts and its zero-report count. No incident record was deleted, renamed or reseeded.
 
 ## Boundary sources and phone delivery

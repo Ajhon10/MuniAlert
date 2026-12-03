@@ -108,7 +108,7 @@ test('admin gets distinct configured sounds for fresh hazards and a notification
   await expect(page.getByRole('heading', { name: 'Report review', exact: true })).toBeVisible();
   const detail = page.getByRole('dialog', { name: 'Hazard report', exact: true });
   await expect(detail).toContainText(fire.reference_number); await expect(detail.locator('.responder-contacts')).toHaveAttribute('open', '');
-  await expect(detail.getByRole('button', { name: 'Verify and accept incident', exact: true })).toBeDisabled();
+  await expect(detail.getByRole('button', { name: 'Verify photos and incident', exact: true })).toBeDisabled();
   const notices = await browserInbox(page);
   expect(notices.find((notice: any) => notice.data.report_id === fire.id).read_at).not.toBeNull(); expect(notices.find((notice: any) => notice.data.report_id === tree.id).read_at).toBeNull();
   expect(await page.evaluate(() => (window as any).playedAlerts.length)).toBe(7);

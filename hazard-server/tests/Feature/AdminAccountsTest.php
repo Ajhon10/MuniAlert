@@ -13,7 +13,7 @@ class AdminAccountsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_citizens_and_stale_admin_sessions_cannot_manage_administrators(): void
+    public function test_only_deletion_requires_recent_verification_in_administrator_management(): void
     {
         $citizen = User::factory()->create();
         $this->authenticateUser($citizen);
@@ -23,8 +23,15 @@ class AdminAccountsTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $this->authenticateUser($admin);
         DB::table('personal_access_tokens')->where('tokenable_id', $admin->id)->update(['reauthenticated_at' => now()->subHour()]);
-        $this->getJson('/api/admin/accounts')->assertStatus(428);
-        $this->postJson('/api/admin/accounts', [])->assertStatus(428);
+        $this->getJson('/api/admin/accounts')->assertOk();
+        $this->postJson('/api/admin/accounts', [
+            'name' => 'Synthetic Admin', 'email' => 'synthetic-admin@example.test', 'password' => 'synthetic-private-password',
+        ])->assertCreated();
+        $target = User::where('email', 'synthetic-admin@example.test')->firstOrFail();
+        $this->postJson('/api/admin/accounts/'.$target->id.'/enrollment')->assertOk();
+        $this->deleteJson('/api/admin/accounts/'.$target->id)->assertStatus(428)
+            ->assertJsonPath('reauthentication_required', true)->assertJsonPath('mfa_required', true);
+        $this->assertNotSoftDeleted($target);
     }
 
     public function test_new_admin_requires_mfa_and_policies_but_no_id_and_cannot_take_over_an_account(): void

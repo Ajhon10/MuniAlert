@@ -52,7 +52,7 @@ Responder assignment is a team/name field in this version. A separately authenti
 | FR-08 | Map and discovery | Only fact-checked, accepted hazards appear in community map/list/search; owners and admins retain private submission access |
 | FR-09 | Duplicate detection | Suggest only accepted active same-category hazards within 100 m and six hours |
 | FR-10 | Confirmations | One confirmation per citizen/report; reporters cannot confirm their own report |
-| FR-11 | Workflow and routing | Valid transitions only; assigned status requires a response team; defaults route by category |
+| FR-11 | Workflow and routing | Assign, respond, resolve and close verified reports in order. Community views show dated stages, optional public updates and a map thumbnail when permitted and reviewed. |
 | FR-12 | Traceability | Status notes, actor references, timestamps and audit entries are retained |
 | FR-13 | Notifications | Status updates create a private inbox entry; configured FCM job delivers push |
 | FR-14 | Android integration | Capacitor project contains camera, geolocation and push integrations |
@@ -65,7 +65,7 @@ Responder assignment is a team/name field in this version. A separately authenti
 | FR-21 | Feature guidance and user manual | Guests, citizens and admins can browse role-specific instructions, search topics and run a six-step highlighted tour |
 | FR-22 | Promotional deliverables | Remotion source and editable preview plus user-requested MP4 exports use clearly labeled synthetic demonstrations |
 | FR-23 | Clear, configurable map | Clear/Streets/Dark styles, independently switchable boundary levels, fit/area controls and synchronized hazard-category filtering remain usable on phones |
-| FR-24 | Basista service area | Basista Municipal Hall covers exactly the 13 user-selected barangays; report entry uses an allowlist and map assets carry source provenance |
+| FR-24 | Basista service area | New reports require an approved barangay name and an incident pin within the reference boundary of Basista’s 13 barangays |
 
 ## Nonfunctional requirements
 

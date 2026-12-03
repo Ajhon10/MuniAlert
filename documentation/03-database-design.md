@@ -197,3 +197,9 @@ Additive migration 2026_11_24_000002 adds nullable identity_verifications.review
 ## Administrator lifecycle and trust badge
 
 The additive 2026_11_24_000003 migration adds nullable users.deleted_at and admin_account_actions (id, actor_id, target_id, action, created_at). User soft deletion preserves municipal-history foreign keys while excluding deleted accounts from authentication and management lists. Account deletion additionally sets inactive and revokes credentials/devices. Badge state is derived from existing approved identity/name/email/policy state; it is not a writable users flag. Reporting/admin eligibility no longer depends on the optional ID record. InitialAccountSeeder never marks email, ID, consent or MFA as verified.
+
+## Reporter-managed news privacy and activity logs
+
+The additive December 3 migration stores `show_reporter_name` and `news_photos_allowed` on `hazard_reports`, defaulting both to false, and a nullable list of approved `news_photo_ids`. Report locks serialize publication, reviewer removal, and permission changes. Existing name snapshots are withheld until the report owner grants permission.
+
+The `activity_logs` table stores the actor ID and role, a defined action label, an optional report reference, and a UTC event timestamp. A nullable foreign key preserves the activity row if its user record is removed. The workspace resolves visible actor names separately and uses indexed role, action, and date filters. Recording starts when the migration and updated application are in use.

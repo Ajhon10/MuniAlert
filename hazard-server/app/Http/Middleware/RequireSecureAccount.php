@@ -22,10 +22,6 @@ class RequireSecureAccount
             return response()->json(['message' => 'Accept the current policies in Settings before accessing municipal administration. ID verification is optional.',
                 'account_verification_required' => true, 'account_id' => $request->user()->id], 403);
         }
-        if ($request->user()->role === 'admin' && ! $request->isMethodSafe()
-            && ! $request->is('api/auth/logout', 'api/security/reauthenticate', 'api/devices', 'api/preferences/reading', 'api/preferences/email', 'api/notifications/read', 'api/notifications/*/read')) {
-            $sessions->requireRecent($request);
-        }
 
         return $next($request);
     }

@@ -18,6 +18,9 @@ test.describe('Android phone interview alignment', () => {
     const submit = form.getByRole('button', { name: 'Submit hazard report', exact: true });
     await submit.scrollIntoViewIfNeeded();
     await expect(submit).toBeInViewport();
+    await submit.click();
+    await expect(form.getByText('Choose the type of hazard.', { exact: true })).toBeVisible();
+    await expect.poll(() => form.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     const bounds = await submit.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);

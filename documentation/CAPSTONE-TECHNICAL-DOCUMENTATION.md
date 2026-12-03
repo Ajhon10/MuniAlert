@@ -6,7 +6,7 @@ Application name: **MuniAlert**. Baseline: 2026-10-02. Institution, proponents a
 
 This appendix documents the implementation and testing evidence. It does not invent field research, cloud deployment or evaluation findings.
 
-<!-- Source SHA256: 6e96f18bb02b1865e6955df5882afa2ff8d4d85e1557a381fdf538de10d9e3bf -->
+<!-- Source SHA256: dca79cc1124a9e96eb5e65b666ffae6862cb4e922813d76bb49cd76855f38cb8 -->
 
 # 01 — Project overview and requirements
 
@@ -62,7 +62,7 @@ Responder assignment is a team/name field in this version. A separately authenti
 | FR-08 | Map and discovery | Only fact-checked, accepted hazards appear in community map/list/search; owners and admins retain private submission access |
 | FR-09 | Duplicate detection | Suggest only accepted active same-category hazards within 100 m and six hours |
 | FR-10 | Confirmations | One confirmation per citizen/report; reporters cannot confirm their own report |
-| FR-11 | Workflow and routing | Valid transitions only; assigned status requires a response team; defaults route by category |
+| FR-11 | Workflow and routing | Assign, respond, resolve and close verified reports in order. Community views show dated stages, optional public updates and a map thumbnail when permitted and reviewed. |
 | FR-12 | Traceability | Status notes, actor references, timestamps and audit entries are retained |
 | FR-13 | Notifications | Status updates create a private inbox entry; configured FCM job delivers push |
 | FR-14 | Android integration | Capacitor project contains camera, geolocation and push integrations |
@@ -75,7 +75,7 @@ Responder assignment is a team/name field in this version. A separately authenti
 | FR-21 | Feature guidance and user manual | Guests, citizens and admins can browse role-specific instructions, search topics and run a six-step highlighted tour |
 | FR-22 | Promotional deliverables | Remotion source and editable preview plus user-requested MP4 exports use clearly labeled synthetic demonstrations |
 | FR-23 | Clear, configurable map | Clear/Streets/Dark styles, independently switchable boundary levels, fit/area controls and synchronized hazard-category filtering remain usable on phones |
-| FR-24 | Basista service area | Basista Municipal Hall covers exactly the 13 user-selected barangays; report entry uses an allowlist and map assets carry source provenance |
+| FR-24 | Basista service area | New reports require an approved barangay name and an incident pin within the reference boundary of Basista’s 13 barangays |
 
 ## Nonfunctional requirements
 
@@ -146,11 +146,11 @@ Provide a deployable initial administrator seeder with private credentials and i
 
 ## Accepted technology baseline
 
-Dynamic settings gives departments, dashboard appearance, map and hotlines, and achievements separate full-width sections. Achievement definitions remain in the badge catalog and feed both the public list and profile progress. Administrators use recent authentication to create, edit, or delete entries. The existing migration initializes the standard milestones once so reseeding preserves later threshold edits and deletions.
+Dynamic settings gives departments, dashboard appearance, map and hotlines, and achievements separate full-width sections. Achievement definitions remain in the badge catalog and feed both the public list and profile progress. Administrators create, edit, and delete achievement entries using their signed-in administrator session. The existing migration initializes the standard milestones once so reseeding preserves later threshold edits and deletions.
 
 The 16 November compact dashboard moves municipality/workspace context from the sidebar into a Philippine-time greeting. The shared `WorkspaceHeader` owns the live clock on all breakpoints. `InfoTooltip` centralizes hover/focus/tap explanations, Escape/outside dismissal and viewport-bounded floating placement; page context, metric explanations and map/report captions no longer require full-width paragraphs. Critical errors and form instructions remain visible.
 
-InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Later administrators are created/deleted in Users > Administrator accounts, with recent authentication, no self-deletion, last-active-admin protection and retained municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.
+InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Manage administrators in Users > Administrator accounts. Deleting another administrator requires recent verification, protects the current and last active accounts, and preserves municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.
 
 The [12 November shared-interface and workflow update](REUSABLE_WORKFLOWS_2026-11-12.md) centralizes modal/form/table controls, adds administrator-managed departments/category routing, provides visible CSV seed catalogs with one configured seed entry point, and adds one-time saved-code password recovery. Community coordinate editing is replaced by confirmed map-pin actions. Server JSON remains authoritative for validation; floating feedback does not consume modal layout space. Social sharing exports only reviewed public fields, with copied Facebook captions and a deployed public link needed for crawler previews.
 
@@ -290,6 +290,10 @@ stateDiagram-v2
 
 An administrator may add notes or adjust nonterminal records without changing the current status. Closed and rejected reports are terminal. Verification requires verified coordinates; assignment requires a responder/team. Updates lock the database row, validate the transition, and write history, audit and the citizen notification transactionally. When FCM is configured, one database job per registered device is inserted on the same database before commit. Report changes, history, audit, inbox and queue insertion therefore commit or roll back together. The report-push worker retries each device independently; delivery remains at least once across a provider-accepted/worker-crash boundary.
 
+The verified report detail shows five resolution stages and the timestamps available for each. The public progress endpoint returns the current accepted stage and up to 25 recent, explicitly written community notes. Private response notes, actor details and original evidence stay in the owner and administrator views. Community notes and status transitions share the response-update transaction.
+
+Map previews load when a marker receives pointer hover or keyboard focus. The server serves one reduced WebP thumbnail for a verified report after the reporter opts in and an administrator approves an accepted incident photo from that report. The thumbnail is created from bounded bytes on the private evidence disk. The endpoint returns no storage key or original file and prevents caching. Permission withdrawal, photo removal, adverse photo review and report rejection remove the preview from the map.
+
 ## Location model
 
 `gps_latitude`, `gps_longitude`, and `gps_accuracy` describe one requested device reading. `selected_latitude`/`selected_longitude` describe the citizen's hazard pin. `verified_latitude`/`verified_longitude` describe the administrator's review. These are not continuous device tracking.
@@ -300,7 +304,9 @@ The Haversine formula calculates approximate distance in meters. A latitude-band
 
 ## Authentication boundaries
 
-InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Later administrators are created/deleted in Users > Administrator accounts, with recent authentication, no self-deletion, last-active-admin protection and retained municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter. Password input validation, HTTP-only browser sessions and native secure storage remain in force.
+An authenticated administrator session with the required sign-in MFA and current policy acceptance is sufficient for municipal work, including image reviews, report updates and the Users account list. Deleting another administrator requires current-device verification with the existing password and MFA rules. Regenerating personal recovery codes also requires recent verification.
+
+InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Manage administrators in Users > Administrator accounts. Deleting another administrator requires recent verification, protects the current and last active accounts, and preserves municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter. Password input validation, HTTP-only browser sessions and native secure storage remain in force.
 
 Web clients obtain Laravel's CSRF cookie and retain HttpOnly session/remember cookies plus a registered encrypted per-device proof. Session state has a configurable lifetime (default 90 days), while the device proof can rebuild authenticated/MFA state after closure without granting recent-action verification. Browser/OS storage retention still applies. Android uses Capacitor secure-storage 7.1.3 and Android Keystore; native credentials default to no automatic expiry with AUTH_PERSISTENT_LOGIN=true. The optional expiring policy still checks expiry before renewal. Logout revokes the current device; password/security changes revoke affected tokens/registrations. Login and credential changes lock the user row. Public registration cannot grant administrator authority, and private history/GPS remain owner/admin protected. See [the continuation](SECURITY_PHASE_3_DASHBOARD_2026-11-10.md) and [Laravel Sanctum](https://laravel.com/docs/12.x/sanctum).
 
@@ -326,7 +332,7 @@ At the user's request, narration now matches KIKOS Order Planner's generic Kokor
 
 ## Basista map and service area — 9 November 2026
 
-The user confirmed **Basista Municipal Hall, Pangasinan**, covering Anambongan, Bayoyong, Cabeldatan, Dumpay, Malimpec East, Mapolopolo, Nalneran, Navatat, Obong, Osmeña Sr., Palma, Patacbo and Poblacion. Client `config/municipality.json` and server `config/municipality.php` define the same 13 names, verified by the integration documentation check. New reports use this allowlist; case/ASCII variants normalize to the canonical spelling. Existing incident records are preserved. Reference geometry is not a legal geofence: the form warns about pins outside the reference extent but does not infer legal jurisdiction or overwrite GPS.
+The user confirmed **Basista Municipal Hall, Pangasinan**, covering Anambongan, Bayoyong, Cabeldatan, Dumpay, Malimpec East, Mapolopolo, Nalneran, Navatat, Obong, Osmeña Sr., Palma, Patacbo and Poblacion. New reports require an allowed barangay name and an incident pin inside the union of the 13 bundled reference polygons. Laravel enforces the boundary during duplicate lookup and submission. The form immediately flags pins outside the map extent and displays more precise server errors beside the location controls. The provenance check compares the server copy with the bundled map asset. The selected pin governs coverage. The system retains original GPS as evidence and flags differences for review. Existing reports retain their saved locations.
 
 The existing MapLibre renderer now offers Clear (OpenFreeMap Positron), Streets (OpenStreetMap raster), Dark (OpenFreeMap Dark), and an optional configured municipal style. Preferences store only display mode and boundary booleans in guarded browser storage. Changing style retains the map camera, report markers, selected incident pin and original GPS; `style.load` reinstalls enabled boundary layers. Quiet report refreshes with unchanged locations retain the camera. The map's category selector shares the dashboard filter/query, and overview/map expansion preserves filters. Map pagination explicitly covers report pages rather than implying all database records are loaded.
 
@@ -374,7 +380,7 @@ Production Vite builds emit CSP meta/static headers and a policy manifest reused
 
 ## Durable device access and dashboard decoration
 
-`WebDeviceSessions` stores hashed, per-device browser proofs with credential version/MFA state. `RestoreDeviceLogin` runs after session startup and before auth, checks current authority, regenerates the session and restores access without recent-action proof. Laravel?s legacy remember cookie cannot restore access after device revocation. Native credentials default to no automatic expiry, retaining secure storage and revocation. `DashboardBackgroundController` serves only the current approved WebP from private branding storage; administrator mutations use recent verification and redacted events. `usePageMotion` animates entry without remounting the map. `SecurityMonitor` provides aggregate CLI/log signals; the isolated synthetic backup rehearsal remains separate from production recovery. See [the continuation](SECURITY_PHASE_3_DASHBOARD_2026-11-10.md).
+`WebDeviceSessions` stores hashed, per-device browser proofs with credential version/MFA state. `RestoreDeviceLogin` runs after session startup and before auth, checks current authority, regenerates the session and restores access without recent-action proof. Laravel?s legacy remember cookie cannot restore access after device revocation. Native credentials default to no automatic expiry, retaining secure storage and revocation. `DashboardBackgroundController` serves only the current approved WebP from private branding storage; administrator changes use a valid administrator session and record redacted events. `usePageMotion` animates entry without remounting the map. `SecurityMonitor` provides aggregate CLI/log signals; the isolated synthetic backup rehearsal remains separate from production recovery. See [the continuation](SECURITY_PHASE_3_DASHBOARD_2026-11-10.md).
 
 ## Factual review, separate publication and private achievements
 
@@ -419,7 +425,15 @@ Both roles accept the current policies (2026-11-24-r3). Community members verify
 
 ## Administrator identity boundary
 
-Both roles accept the current policies (2026-11-24-r3). Community members verify their email in MuniAlert before reporting or confirming hazards. Administrators enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. RequireSecureAccount limits admins pending policy acceptance to their own setup. AdminAccountController manages administrator creation, bounded MFA setup authorization and soft deletion. Deleted admins are inactive; browser/native credentials and push devices are revoked. users.deleted_at preserves incident-history foreign keys; admin_account_actions records actor, target, action and time. InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Later administrators are created/deleted in Users > Administrator accounts, with recent authentication, no self-deletion, last-active-admin protection and retained municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.
+Both roles accept the current policies (2026-11-24-r3). Community members verify their email in MuniAlert before reporting or confirming hazards. Administrators enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. RequireSecureAccount limits admins pending policy acceptance to their own setup. AdminAccountController manages administrator creation, bounded MFA setup authorization and soft deletion. Deleted admins are inactive; browser/native credentials and push devices are revoked. users.deleted_at preserves incident-history foreign keys; admin_account_actions records actor, target, action and time. InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Manage administrators in Users > Administrator accounts. Deleting another administrator requires recent verification, protects the current and last active accounts, and preserves municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.
+
+## Verified report review, news and activity logs
+
+Verified report details open on a public preview with resolution progress. Edit mode loads private evidence controls, the photo review carousel, and a movable verification pin. News composition has its own dialog and displays selected photos below the reviewed text.
+
+The report owner sets display-name and news-photo consent. `ReportPublicationController` locks the report while setting publication data and approved image references. `PublicIncidentPhoto` renders reduced images for both map and news from private storage. A permission withdrawal, unpublication, rejection, or adverse photo review blocks access to the corresponding news images. The public resource and share page honor the same attribution choice.
+
+The authenticated API records successful workspace actions and selected private reads through `RecordWorkspaceActivity`. Successful registration, sign-in, and credential recovery are recorded at completion. `ActivityLogController` exposes the resulting records to administrators with role, action, and Philippine date filters. It returns no request payloads, credentials, identity evidence or network metadata.
 
 
 ---
@@ -624,6 +638,12 @@ Additive migration 2026_11_24_000002 adds nullable identity_verifications.review
 
 The additive 2026_11_24_000003 migration adds nullable users.deleted_at and admin_account_actions (id, actor_id, target_id, action, created_at). User soft deletion preserves municipal-history foreign keys while excluding deleted accounts from authentication and management lists. Account deletion additionally sets inactive and revokes credentials/devices. Badge state is derived from existing approved identity/name/email/policy state; it is not a writable users flag. Reporting/admin eligibility no longer depends on the optional ID record. InitialAccountSeeder never marks email, ID, consent or MFA as verified.
 
+## Reporter-managed news privacy and activity logs
+
+The additive December 3 migration stores `show_reporter_name` and `news_photos_allowed` on `hazard_reports`, defaulting both to false, and a nullable list of approved `news_photo_ids`. Report locks serialize publication, reviewer removal, and permission changes. Existing name snapshots are withheld until the report owner grants permission.
+
+The `activity_logs` table stores the actor ID and role, a defined action label, an optional report reference, and a UTC event timestamp. A nullable foreign key preserves the activity row if its user record is removed. The workspace resolves visible actor names separately and uses indexed role, action, and date filters. Recording starts when the migration and updated application are in use.
+
 
 ---
 
@@ -667,6 +687,10 @@ All API/authentication responses now use private/no-store caching and baseline s
 | GET | `/api/reports/{report}/photos/{photo}` | Owner/admin | Authorized WebP bytes; private/no-store; scoped photo ID |
 | POST | `/api/reports/{report}/resolution-photos` | Administrator | One to three private resolution uploads; three total per report |
 | GET | `/api/reports` | Public | Only fact-checked, accepted reports with safe public fields |
+| GET | `/api/reports/{report}/progress` | Public | Current verified stage, recorded milestone dates, and up to 25 recent community notes |
+| GET | `/api/reports/{report}/map-photo` | Public | One approved WebP thumbnail when reporter permission and incident photo review are current |
+| PATCH | `/api/reports/{report}/map-photo-permission` | Report owner | Set `allowed` as a boolean. Withdrawing removes any approved thumbnail. |
+| PUT | `/api/admin/reports/{report}/map-photo` | Administrator | Set an accepted incident `photo_id` with `privacy_reviewed`, or send a null `photo_id` to remove it. Reporter permission is required to publish. |
 | POST | `/api/reports/nearby` | Verified resident | Looks up up to five accepted active duplicate candidates using JSON request coordinates |
 | GET | `/api/settings` | Public | Municipal map center/zoom and emergency hotlines |
 | GET | `/api/badges` | Public | Badge definitions and reward descriptions |
@@ -730,12 +754,12 @@ The following scalar fields are multipart fields, not a single JSON `data` part:
   "title": "Fallen tree along Riverside Road",
   "description": "A fallen tree blocks half of the road near the school entrance.",
   "address": "Riverside Road, beside the school",
-  "barangay": "Anambongan",
+  "barangay": "Palma",
   "severity": "high",
-  "selected_latitude": 14.59963,
-  "selected_longitude": 120.98431,
-  "gps_latitude": 14.599512,
-  "gps_longitude": 120.984221,
+  "selected_latitude": 15.864,
+  "selected_longitude": 120.399,
+  "gps_latitude": 15.8641,
+  "gps_longitude": 120.3991,
   "gps_accuracy": 9.2,
   "location_source": "gps_adjusted",
   "location_confirmed": "1"
@@ -743,6 +767,10 @@ The following scalar fields are multipart fields, not a single JSON `data` part:
 ```
 
 Append one to three image files under `photos[]`. JPEG, PNG, and WebP are accepted only when decoding succeeds. Each upload must already be at most 1 MB and 1920 pixels per side; the server re-encodes it to WebP and enforces the final size again. The provided frontend compresses larger camera photos before sending.
+
+An optional `map_photo_allowed` boolean records the reporter’s permission for a reviewed thumbnail. The default is false. Private originals require owner or administrator authorization.
+
+Each `/api/catalog` category includes an `incident_details` flag. Incident time, injuries and estimated people affected are optional for road accidents, fallen trees, flooding, fire, electrical hazards and other hazards. These inputs also apply whenever `assistance_needed` is true. For routine road damage, overgrown vegetation, broken streetlights and waste or obstruction without immediate assistance, the server excludes those inputs from the stored report.
 
 For `manual`, omit all GPS fields. For `gps` or `gps_adjusted`, provide the complete GPS trio. A `gps` source requires the selected point to equal the GPS point within the documented tolerance. Administrator-only fields such as status, verified coordinates and reporter ID are not accepted from the citizen payload.
 
@@ -765,6 +793,8 @@ The duplicate lookup accepts `category`, `latitude`, and `longitude` in the JSON
 ```
 
 Both verified coordinates are required when transitioning to `verified`. A team/responder is required when transitioning to `assigned`. The allowed progression is documented in the architecture attachment. The caller supplies a response note of 5–1000 characters. Updates preserve original selected/GPS values.
+
+An administrator updating a verified report may add a separate `public_progress_note` of up to 500 characters. This note appears in the public resolution timeline. The private response note and its audit trail stay protected.
 
 ## Push token payload
 
@@ -807,7 +837,7 @@ GET `/api/admin/analytics/export/{format}` accepts the identical query and only 
 
 ## Basista reporting scope
 
-New report submissions accept only the 13 barangays in server `config/municipality.php`, matching Basista Municipal Hall’s user-approved coverage. Case and ASCII spelling variants normalize to the canonical name (for example, `Osmena Sr.` becomes `Osmeña Sr.`). Unknown barangays receive 422 with a `barangay` validation error. Coordinates remain confirmed incident evidence; the reference boundary is not a legal geofence. Existing records are preserved.
+New reports accept the 13 barangays in server `config/municipality.php`, matching Basista Municipal Hall’s approved coverage. Case and ASCII spelling variants normalize to the canonical name. Unknown barangays receive 422 with a `barangay` validation error. Incident pins outside the bundled 13-barangay boundary receive 422 on `selected_latitude` at submission or `latitude` during nearby lookup. The original GPS stays separate from the incident pin.
 
 ## Phase 2 identity contracts
 
@@ -824,9 +854,9 @@ For administrators subject to MFA, a valid email and password return a limited M
 | GET | `/api/security/status` | Current account factor/recovery-count/local-email/delivery flags; no secret values |
 | POST | `/api/security/reauthenticate` | Current password when present plus fresh factor when enabled; current-device proof lasts five minutes |
 | POST | `/api/security/recovery-codes` | Fresh verification required; replace codes once and revoke other credentials |
-| POST | `/api/security/verify-email` | Authenticated request to the stored email. Admins require recent authentication. Each verification link keeps its original 30-minute deadline. Successful verification closes the remaining links for the account. |
+| POST | `/api/security/verify-email` | Authenticated request to the stored email. Each verification link keeps its original 30-minute deadline. Successful verification closes the remaining links for the account. |
 
-Code/proof errors return generic 422; expired/revoked/suspended or insufficient administrator credentials return 401. A sensitive write requiring fresh verification returns 428 with `reauthentication_required`, `password_required` and `mfa_required` before changing data. The client verifies then retries once. Each TOTP step and recovery code is single-use. Setup requires a separately approved operator window. Generic recovery does not auto-login or remove MFA. Admin settings/report/evidence writes also record redacted security events.
+Code/proof errors return generic 422; expired/revoked/suspended or insufficient administrator credentials return 401. Deleting another administrator or regenerating personal recovery codes requires recent verification. When the current-device proof has expired, the endpoint returns 428 with `reauthentication_required`, `password_required` and `mfa_required` before changing data. The client verifies then retries once. Each TOTP step and recovery code is single-use. Setup requires a separately approved operator window. Generic recovery does not auto-login or remove MFA. Admin settings/report/evidence writes also record redacted security events.
 
 Production requires malware scanning for image writes. Infected images return 422. A disabled or unavailable production scanner returns 503 before evidence is accepted. Direct web HTML receives enforced CSP, and static files use the emitted host headers. See [Hostinger security activation](HOSTINGER_WEB_CLOUD.md#upload-scanner-and-private-r2).
 
@@ -835,22 +865,22 @@ Production requires malware scanning for image writes. Infected images return 42
 | Method | Path | Access / behavior |
 | --- | --- | --- |
 | GET | `/api/dashboard-background/{id}` | Public approved decoration only; current UUID or 404; image/webp and nosniff |
-| POST | `/api/admin/dashboard-background` | Administrator plus recent verification; multipart `image` JPG/PNG/WebP, up to 1 MB and 1920px per side; sanitized/scanned through existing pipeline; returns `dashboard_background` URL |
-| DELETE | `/api/admin/dashboard-background` | Administrator plus recent verification; restores default and removes old image |
+| POST | `/api/admin/dashboard-background` | Administrator; multipart `image` JPG/PNG/WebP, up to 1 MB and 1920px per side; sanitized/scanned through existing pipeline; returns `dashboard_background` URL |
+| DELETE | `/api/admin/dashboard-background` | Administrator; restores default and removes old image |
 
-`/api/settings` includes nullable `dashboard_background` URL and no private storage path. Oversized/invalid images return 422, stale sensitive verification returns 428 and enabled-scanner unavailability returns 503. Browser/native login still uses established endpoints; a verified persistent device restores browser access without recent-action proof. Mobile tokens default to no automatic expiry, with logout/security revocation retained.
+`/api/settings` includes nullable `dashboard_background` URL and no private storage path. Oversized/invalid images return 422, enabled-scanner unavailability returns 503. Browser/native login still uses established endpoints; a verified persistent device restores browser access without recent-action proof. Mobile tokens default to no automatic expiry, with logout/security revocation retained.
 
 ## Factual acceptance, reviewed posts and category achievements
 
 | Method | Path | Access / behavior |
 | --- | --- | --- |
 | GET | `/api/admin/stats` | Authenticated administrator; full queue counts including pending |
-| POST | `/api/admin/reports/{report}/verify` | Admin plus recent verification; `confirmed_happened` accepted, `method` site_visit/responder_confirmation/official_record/cross_checked_evidence, `verification_note` 15–1,000 characters, required verified latitude/longitude. Records actor/time and accepts a new report. Repeated checks/rejected records fail 422. |
-| POST | `/api/admin/reports/{report}/post` | Admin plus recent verification and accepted factual review; public_title 5–120, public_summary 15–1,000, privacy_reviewed accepted and optional boolean include_reporter_name. Publishes/edits a separate news post. |
-| DELETE | `/api/admin/reports/{report}/post` | Admin plus recent verification; clears post text/publication metadata, removing feed/share access. |
-| GET | `/news/{report}` | Public HTML share page for a currently published, fact-checked accepted incident; otherwise 404. Escaped reviewed text and social metadata only. |
+| POST | `/api/admin/reports/{report}/verify` | Admin; `confirmed_happened` accepted, `method` site_visit/responder_confirmation/official_record/cross_checked_evidence, `verification_note` 15–1,000 characters, required verified latitude/longitude. Records actor/time and accepts a new report. Repeated checks/rejected records fail 422. |
+| POST | `/api/admin/reports/{report}/post` | Admin with accepted factual review; public_title 5–120, public_summary 15–1,000, privacy_reviewed accepted and optional news_photo_ids array of up to three eligible incident photos. The reporter controls the name and photo permission. |
+| DELETE | `/api/admin/reports/{report}/post` | Admin; clears post text/publication metadata, removing feed/share access. |
+| GET | `/news/{report}` | Public HTML share page for a currently published, fact-checked accepted incident; otherwise 404. Escaped reviewed text, allowed thumbnails, and social metadata. |
 
-Private admin report responses include factual method/note/actor; reporter responses omit those internal review fields. Public data omits original text/photos/private identity/contact fields/GPS and unpublished draft text. A published post may include public_reporter_name and public_occurred_at snapshots taken from the report at explicit publication; callers cannot supply an arbitrary name/time. Without include_reporter_name, existing attribution choice is preserved and a new API-only post remains anonymous. The composer defaults new posts to named credit and previews the choice. Both snapshots are cleared by unpublication/rejection and are null in unpublished public projections. GET `/api/profile` adds `hazard_achievements`: category id/name, verified_count, next_threshold and three levels with id/name/threshold/earned; it never selects another user's profile through query parameters. Status-only legacy records remain private until explicitly reviewed/published. Rejection removes public eligibility and progress; unpublishing alone does not remove accepted-report credit.
+Private admin report responses include factual method/note/actor; reporter responses omit those internal review fields. Public data omits original text/photos/private identity/contact fields/GPS and unpublished draft text. A published post may include public_reporter_name and public_occurred_at snapshots taken from the report at explicit publication; callers cannot supply an arbitrary name/time. Private report responses include the reporter’s sharing preferences and selected news photo IDs. Only the report owner can change the preferences. Existing reports default to anonymous attribution and private photos. Public news returns approved news_photo_urls while sharing is permitted. Both snapshots are cleared by unpublication/rejection and are null in unpublished public projections. GET `/api/profile` adds `hazard_achievements`: category id/name, verified_count, next_threshold and three levels with id/name/threshold/earned; it never selects another user's profile through query parameters. Status-only legacy records remain private until explicitly reviewed/published. Rejection removes public eligibility and progress; unpublishing alone does not remove accepted-report credit.
 
 ## Personal Settings preferences
 
@@ -866,7 +896,9 @@ These personal preference writes do not need administrative recent-action verifi
 | Method | Path | Access / behavior |
 | --- | --- | --- |
 | PATCH | `/api/notifications/{notification}/read` | Current secure account, UUID, current-role owned notification only; unknown/foreign returns404. Marks one idempotently. No admin recent-action prompt; MFA/version checks retained. |
-| POST | `/api/admin/reports/{report}/photos/{photo}/review` | Admin plus recent verification; report-bound photo UUID, assessment_version integer, verdict accepted_evidence/suspected_ai/inconclusive, review_note15–1000 characters, confirmed_reviewed accepted. Stale assessment409. Manual review can cancel pending inference. |
+| POST | `/api/admin/reports/{report}/photos/{photo}/review` | Admin. Takes a report-bound photo UUID, integer `assessment_version`, verdict `accepted_evidence`, `suspected_ai` or `inconclusive`, optional `review_note` up to 1,000 characters, and `confirmed_reviewed`. Returns 409 for a stale assessment. Manual review can cancel pending inference. |
+
+The existing `/api/admin/reports/{report}/verify` action also accepts `confirmed_all_images: true` and `image_reviews`, a list of `photo_id` and `assessment_version` pairs for all required pending incident photos shown to the administrator. The same transaction records the supporting-evidence decisions and factual verification. Changed photo assessments or review sets return 409. Previously suspected or inconclusive photos require individual review before acceptance. The verification method, internal verification note and factual attestation remain required.
 
 POST reports accepts optional boolean assistance_needed; the private resource returns it to owner/admin only. Active admins receive separate safe report_submitted notifications transactionally. GET notifications filters the current role; bulk read retains that scope. Selecting an item still requires the existing report authorization. No arbitrary notification redirect URL is accepted.
 
@@ -885,8 +917,8 @@ Hotline settings additionally accept optional service police/fire/medical/rescue
 | POST `/api/account/identity` | Either role with current policy acceptance; community members also need verified local email; document_type, consent=true, version=current and one multipart image; private JPEG/PNG/WebP <=1 MB, <=1920px; 3 attempts/hour; 409 for already pending/approved; 503 without public privacy contact |
 | DELETE `/api/account/identity` | Own submission only; deletes image and removes optional badge; reporting/admin access is preserved |
 | GET `/api/admin/identities` | Admin; 20 pending nonexpired rows/page, deterministic creation/UUID order |
-| GET `/api/admin/identities/{identity}/image` | Admin plus recent authentication; nonexpired pending image only; authenticated WebP/no-store; 30/minute |
-| POST `/api/admin/identities/{identity}/review` | Admin plus recent authentication; decision=approved/rejected, checked=true; rejection reason=unreadable/name_mismatch/unsupported_document/cannot_verify; locks current account/submission, rejects changed/expired state with 409; deletes image; 20/minute |
+| GET `/api/admin/identities/{identity}/image` | Admin; nonexpired pending image only; authenticated WebP/no-store; 30/minute |
+| POST `/api/admin/identities/{identity}/review` | Admin; decision=approved/rejected, checked=true; rejection reason=unreadable/name_mismatch/unsupported_document/cannot_verify; locks current account/submission, rejects changed/expired state with 409; deletes image; 20/minute |
 
 Web `/auth/register` and native `/api/auth/register` additionally require accepted=true and policy_version=current. Registration queues the existing SMTP challenge when configured; local_email_verified_at remains null until the existing consume endpoint redeems its single-use 30-minute proof. Missing credentials never grant eligibility. Existing users accept policies and send email verification from Settings. POST `/api/reports` and POST `/api/reports/{report}/confirm` return 403 plus verification_required=true until local email and current policies pass (ID is optional), including existing tokens. Profile name changes revoke identity; email changes clear email verification. All private responses remain no-store. See [audit](REPORTER_VERIFICATION_AUDIT_2026-11-24.md).
 
@@ -897,10 +929,18 @@ Both roles accept the current policies (2026-11-24-r3). Community members verify
 
 | Method | Route | Contract |
 | --- | --- | --- |
-| GET | `/api/admin/accounts` | Recent authenticated administrator; 20-row paginated safe account fields |
+| GET | `/api/admin/accounts` | Authenticated administrator; 20-row paginated safe account fields |
 | POST | `/api/admin/accounts` | Name, unused email, private 12–72 byte password; fixed admin role, no auto-verification; MFA setup window 15 minutes |
 | POST | `/api/admin/accounts/{administrator}/enrollment` | Authorize a new 15-minute window only for an active admin without enrolled MFA |
-| DELETE | `/api/admin/accounts/{administrator}` | Refuse current/last active admin; revoke access, soft-delete and retain history/audit |
+| DELETE | `/api/admin/accounts/{administrator}` | Requires recent administrator verification, protects the current and last active accounts, revokes access, soft-deletes the target and retains audit history |
+
+## News sharing preferences and activity logs
+
+| Method | Endpoint | Access and behavior |
+| --- | --- | --- |
+| PATCH | `/api/reports/{report}/post-preferences` | Report owner. Send either or both boolean fields `show_reporter_name` and `news_photos_allowed`. Withdrawing either permission removes the respective name or photos from published news. These fields are also optional on initial submission. |
+| GET | `/api/reports/{report}/news-photo/{photo}` | Public when the post is published, the reporter allows it, and the selected incident photo remains eligible. Returns a bounded WebP thumbnail with caching disabled. |
+| GET | `/api/admin/activity-logs` | Administrator. Returns up to 25 actions per page with actor name and role, action, optional report reference, and timestamp. Optional `role`, `action`, `day` (YYYY-MM-DD in Philippine time), and `page` filters. |
 
 
 ---
@@ -1285,10 +1325,10 @@ Passwords are not displayed or returned by the API. Verified-local-email recover
 3. Take or select one to three photos from a safe position. The client resizes and compresses them before upload. Review the thumbnails; remove an incorrect image with its close button.
 4. Choose **Use current location** or **Choose location on map**.
 5. With GPS, inspect the reported accuracy and green hazard pin. Use **Adjust pin** if needed. The blue dot retains the original phone location.
-6. With manual selection, tap the map or enter known coordinates. A manually pinned report does not require granting GPS permission.
-7. Select **Confirm location**. Changing the point invalidates the previous confirmation.
-8. Choose one of the 13 Basista barangays, then enter the street/landmark, title, description and apparent severity.
-9. Submit. If similar recent hazards appear, use **Same hazard** when appropriate. Otherwise explicitly choose to submit a different hazard and submit again. Review the submission confirmation before sending. Closing the form asks whether to discard it.
+6. With manual selection, tap the map or use **Place pin at map center**. GPS permission is optional for a manual pin.
+7. Select **Confirm location**. Changing the point invalidates the previous confirmation. The incident must be within Basista’s 13 covered barangays. If the pin is outside the area, use **Return map to Basista** to correct it only if the incident actually happened there.
+8. Choose the barangay, then enter the street or landmark, title, description and apparent severity. The form shows incident time, injuries and estimated people affected for relevant hazard types and when immediate assistance is needed.
+9. Submit. An exclamation icon and message identify each missing required field. If similar recent hazards appear, use **Same hazard** when appropriate or choose to submit a different hazard. Review the submission confirmation before sending. Closing the form asks whether to discard it.
 10. Wait for a reference number. A network failure or preview message means a real submission has not been confirmed.
 
 Your original description, exact incident location, observations, photos, account identity, device GPS and response history are private to you and authorized municipal administrators. Public views use a separate reviewed summary and approximate area. Avoid including faces, unrelated people, contact details or victim identities even in private evidence. Do not delay calling for emergency help to capture a photo.
@@ -1296,6 +1336,9 @@ Your original description, exact incident location, observations, photos, accoun
 ## Citizen: follow the response
 
 - Open **My reports**, then select a report to see status notes and timestamps.
+- Open any verified report from the dashboard or map to see **Resolution progress**, milestone dates and updates the municipality shared with the community.
+- Hover over a map pin or focus it with the keyboard to see its status and any available photo preview. On a touch screen, tap the pin to open the report.
+- To let the municipality share a reviewed thumbnail, use the photo option on submission or **Allow a community map photo** in **My reports**. You can withdraw permission from the same report.
 - Open the **bell** or mobile **Updates** for your notification dialog. Select an item to open its report in **My reports** and mark only that item read. Notifications has no sidebar page. **Mark all read** changes only your inbox.
 - **Enable push** requests notification permission when Firebase is configured. If configuration or permission is missing, the in-app inbox still works.
 - Confirm another active report when you observed the same hazard. Repeated taps do not add multiple confirmations.
@@ -1318,10 +1361,11 @@ For a report still **Submitted** or **Under verification**, open it and choose *
 3. Open a report and review its description, photos, reporter information and timeline.
 4. Compare selected coordinates with phone GPS, accuracy, source and distance. A large difference is a review flag, not an automatic rejection.
 5. Move the verified pin if necessary. This does not alter the citizen's original location evidence.
-6. Review each required new incident photo under **Private image authenticity review**. Inspect the evidence and independent corroboration, choose a decision, enter notes and confirm inspection. **Not assessed** means no local detector result; no score proves an image or incident genuine/false. Accept supporting evidence only after your review, then use **Fact-check incident**: choose a method, record internal verification notes, confirm that the incident happened and select **Verify and accept incident**. Record a clear response reason for rejection.
-7. Choose the responsible department and response team, then mark **Assigned**.
-8. Mark **Responding** when the team starts the response, **Resolved** when the hazard has been addressed, and **Closed** after final review.
-9. Add a meaningful note for every update. The reporter receives a private notification and the system records an audit entry.
+6. Inspect the incident photos and corroborate the incident. Under **Fact-check incident**, choose a method, record internal verification notes and confirm that the incident happened. To accept all remaining incident photos together, check the photo attestation and select **Verify photos and incident**. You can also save an individual image decision with optional notes under **Private image authenticity review**. Resolve suspected or inconclusive decisions there before accepting the incident. Record a clear response reason for rejection.
+7. From **Resolution progress**, select **Update response**. Choose the responsible department and response team, set the status to **Assigned**, and save.
+8. Set **Responding** when the team starts work, **Resolved** when the hazard has been addressed, and **Closed** after final review. Each saved stage becomes visible on the verified report.
+9. Add the response note for the reporter. Write a separate **Community update** when there is progress to share publicly. Select **Save response update** and confirm.
+10. If the reporter allowed thumbnail sharing, use **Community map photo** to select an accepted incident photo and confirm that it is safe for the public to see. **Remove map photo** removes the thumbnail.
 
 Use **Dynamic settings** to set the initial map center and zoom, add approved emergency hotlines, and edit badge descriptions and cash/gift information. Confirm each publication. Hotline changes become visible to citizens immediately. Test the numbers with the municipality before publishing them.
 
@@ -1365,7 +1409,7 @@ In **A few details**, enter incident time only if known, choose whether injuries
 
 Administrators can use **Add resolution photos** on assigned/responding/resolved reports. Select up to three photos, wait for compression and choose **Upload resolution photos**. These remain separate from the three incident photos. The reporter sees both labeled evidence groups in their private report; public news contains no raw evidence. Add action taken in the private response update. Do not make unsafe photography a prerequisite for field response.
 
-Verification alone does not publish news. In a fact-checked report, use **Create community news post**, write the public title/summary and review the incident-detail preview and submitter credit. Confirm the privacy review, then choose **Publish news post**. Use **Unpublish news post** to withdraw it. Keep contact details, victim identities, injury details and precise addresses out of the narrative. Private evidence is never attached to the public post.
+In **Review reports**, use **Create post** beside **View report** after verification. Write the public title and summary in the news composer. If the reporter allowed photo sharing, select reviewed incident photos to display below the text. Review the preview and confirm privacy before choosing **Publish news post**. Return through **Edit post** to edit or unpublish the post. Keep contact details, victim identities, injury details and precise addresses out of the narrative.
 
 Use **Incident summary** in the admin navigation (on a phone, **More → Incident summary**). Set dates/category and weekly or monthly grouping, then update the summary. **Export summary** covers the complete filtered period; **Export page** remains limited to the displayed report page. Dates use Philippine time. Records without a supplied incident time use their submission time and are counted explicitly as a fallback. Counts describe reports, including unverified reports, not confirmed casualties or unique incidents.
 
@@ -1408,9 +1452,9 @@ Reading & accessibility now uses a text-size icon and aligned label above the si
 
 Members use **My reports** for every undeleted submission across all eight statuses, including pending, accepted and rejected records. Clear status/search/category filters to see the full collection. **Dashboard**, **Hazard map** and nearby suggestions contain only incidents fact-checked and accepted by the municipality. The redundant community **Verified hazards** menu is removed; old report-list links open the hazard map. Administrators retain **Review reports**. Other members cannot see your unreviewed submissions. Public counters do not show the private queue.
 
-Administrators open **Review reports**, inspect the original evidence and location, then complete **Fact-check incident** and confirm **Accept incident**. Internal verification notes are for authorized administrators. Use the independent **Create community news post** form for a public title/summary, check the public preview and privacy confirmation, then select **Publish news post** and confirm. Acceptance alone does not create a news post. **Unpublish news post** removes the feed/share page; prior external copies may remain. Accepted closed reports can also have their separate news post managed.
+Administrators open **Review reports**, inspect the original evidence and location, then complete **Fact-check incident** and confirm **Accept incident**. Internal verification notes are for authorized administrators. After acceptance, **View report** opens the public preview and resolution progress. Choose **Edit report** to update the municipal response. Use the arrows in **Private image authenticity review** to inspect each photo. Tap the map or move its pin to adjust the verified location. Choose **Create post** or **Edit post** from the report row to manage a separate news post, including for accepted closed reports.
 
-Verified news shows the reviewed narrative, submitter credit, category, barangay, priority, incident time when known, reporting/verification dates, responsible office and reference number. New posts include the submitter's display name in the preview; administrators can uncheck that option for safety. Existing anonymous posts stay anonymous until explicitly reviewed. The display name and incident time are publication snapshots. Contact information, full account identity, exact addresses, original evidence and internal review notes remain private. Feed and shared HTML use the same public fields.
+Verified news shows the reviewed narrative, submitter credit, category, barangay, priority, incident time when known, reporting/verification dates, responsible office and reference number. The reporter controls display-name visibility and photo permission. The newsfeed and share page display eligible photos after the summary. The display name and incident time are publication snapshots. Contact information, full account identity, exact addresses, original evidence and internal review notes remain private. Feed and shared HTML use the same public fields.
 
 In **My profile → Hazard achievement collection**, each of ten categories has milestones at 1, 5 and 15 accepted own reports. Progress is private; confirmation taps, pending/rejected/deleted/other-user reports do not contribute. Expand **Explore three milestones** to read creative earned/upcoming badges. Overall municipal reward definitions remain separate; no automatic payment is promised. Report from a safe distance.
 
@@ -1431,11 +1475,17 @@ The bottom-right **Help tour** button launches the highlighted walkthrough above
 2. Open the SMTP verification link, return to Settings and refresh verification status. Once email/policies are complete you can submit or confirm a report without an ID.
 3. Optionally select one Philippine government ID in Settings to earn the blue profile check badge. Cover ID number, QR/barcode, signature, birth date and address; retain readable name/photo/issuer/type. Supply one redacted JPEG/PNG/WebP, read the separate consent and submit privately. Do not email an ID when collection is unavailable.
 4. A municipal reviewer approves or requests resubmission. The image is deleted after review/withdrawal or seven-day expiry. Withdrawal or name change removes the badge, while reporting remains available. Email changes require fresh email verification.
-5. View the badge beside your name in My profile. It records manual identity review, not incident truth or endorsement. Admins review optional submissions in Settings > Government-ID review, with recent authentication and no self-approval.
+5. View the badge beside your name in My profile. It records manual identity review, not incident truth or endorsement. Admins review optional submissions in **Settings → Government-ID review**. Another authorized administrator must review an administrator’s submission.
 
 ## Administrator account verification
 
-Both roles accept the current policies (2026-11-24-r3). Community members verify their email in MuniAlert before reporting or confirming hazards. Administrators enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. Open **Users** in the workspace menu to see administrator accounts. Use **Create administrator** to set up an account with a private initial password. You can also authorize MFA setup or delete another administrator after confirming. Your own account cannot be deleted while you use it. Deletion removes sign-in access and retains municipal action history. InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Later administrators are created/deleted in Users > Administrator accounts, with recent authentication, no self-deletion, last-active-admin protection and retained municipal history. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.
+Both roles accept the current policies (2026-11-24-r3). Community members verify their email in MuniAlert before reporting or confirming hazards. Administrators enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. Open **Users** in the workspace menu to see administrator accounts. Use **Create administrator** to set up an account with a private initial password. You can also authorize MFA setup or delete another administrator. To delete, confirm the action and provide your current password and an authenticator code if the app asks for fresh verification. Your own account cannot be deleted while you use it. Deletion removes sign-in access and retains municipal action history. InitialAccountSeeder is called by the normal DatabaseSeeder in local and production deployments. It provides a starter administrator identity (Municipal Administrator / admin@munialert.test) and requires a private INITIAL_ADMIN_PASSWORD; production also requires a real INITIAL_ADMIN_EMAIL. No shared password or demo residents are included. Set INITIAL_ADMIN_NAME/EMAIL/PASSWORD privately, run db:seed --force, and sign in with those credentials when ready. The starter administrator enrolls their own authenticator on first sign-in by default. The seeded local .test starter can use password-only sign-in when explicitly enabled in the local environment. Each sign-in challenge expires after a few minutes and can be started again until setup is complete. Reruns preserve existing accounts and never recreate a deleted starter admin. Deleting another administrator in Users requires recent verification and retains municipal history. The last active administrator is protected. A replacement administrator must enroll in MFA, accept the current policies and sign in before removing the starter.
+
+## News privacy and administration activity
+
+In **Report a hazard** or **My reports → Community news sharing**, community members choose whether to share a display name and whether reviewed incident photos can appear in news. Both choices start off. Turning either choice off removes the name or photos from the app’s published copy.
+
+Administrators open **Activity logs** from the workspace navigation. On phones, open **More** first. Filter by role, action, or Philippine date. The list includes successful account and report actions, deliberate private evidence views, and analytics exports recorded since activity logging was added.
 
 
 ---
@@ -1912,7 +1962,7 @@ Both roles accept the current policies (2026-11-24-r3). Community members verify
 | FR-08 Discovery | `useDashboard`, `DashboardView`, `ReportController` | Browser filters/export/mobile layout; live provider approval pending |
 | FR-09 Duplicates | `ReportController::nearby`, `Location` | Recent/category/radius test |
 | FR-10 Confirmations | `ReportController::confirm`, unique DB constraint | Idempotency and inactive-report rejection tests |
-| FR-11 Workflow | `Workflow`, `ReportController::update`, `ReportDetail` | Full lifecycle and invalid-skip/permission tests |
+| FR-11 Workflow | `Workflow`, report updates, public progress and permission-gated map thumbnails | Municipal lifecycle, community projection, valid transitions and photo publication/revocation checks |
 | FR-12 Audit/history | History/audit tables and controller transactions | Persistence and update counts in feature suite |
 | FR-13 Notifications | Inbox routes, `SendReportPush`, `notificationService` | Inbox creation tested; actual FCM delivery pending credentials/device tests |
 | FR-14 Android | Capacitor config/project/plugins/manifest | Asset/plugin sync; actual signed build and device tests pending |
@@ -1985,7 +2035,7 @@ Google and Facebook authentication have been removed: provider/prepare/callback/
 | FR-21 | `UserGuide`, `FeatureTour`, static manual data and `?view=guide` navigation | Phone/desktop reflow, search/no-match recovery, citizen/admin instructions, complete tour/ESC, API-unavailable reading |
 | FR-22 | Independent `promo-video/` Remotion authoring project | Studio preview, source checks, sampled frames, MP4 metadata/audio and recorded rendering result |
 | FR-23 | `MapControls`, map preferences, boundary-layer service and persistent MapLibre instance | `maps.spec.ts`: actual rendered boundary change, fire/accident/empty filtering, synchronized expansion, retained markers/preferences, failed-style recovery and 320–1440px reflow |
-| FR-24 | Client/server municipality config, report allowlist, local GeoJSON/provenance and conditional camera migration | `BasistaScopeTest`, map-asset name/hash consistency, 13-feature browser check, count-preserving local migration and real-provider visual review |
+| FR-24 | Barangay allowlist and server validation of incident pins during submission and nearby lookup | `BasistaScopeTest`, browser out-of-area GPS check and consistency check for the two bundled GeoJSON copies |
 
 ## FR-25 — Reading, feedback and motion extension
 
@@ -2050,3 +2100,11 @@ Both roles accept the current policies (2026-11-24-r3). Community members verify
 ## FR-33 — Administrator lifecycle
 
 InitialAccountSeeder, AdminAccountController and AdminAccountsPanel implement private initial provisioning, idempotency, creation, bounded MFA setup and deletion. InitialAccountSeederTest/AdminAccountsTest and admin-accounts.spec.ts cover production seed configuration, no implicit promotion/verification, fresh authentication, self-deletion denial, credential revocation, retained audits and the Settings journey. Host-side seed/login/acceptance remain separate.
+
+## Verified report, news and activity review
+
+| Requirement | Implementation | Automated check |
+| --- | --- | --- |
+| Open verified reports in preview or explicitly enter edit mode | ReportDetail, NewsPostPreview, ImageReviewPanel and HazardMap | municipal-workflow.spec.ts |
+| Open the news composer from the report row and honor the reporter’s permissions | ReportReviewActions, NewsPostComposer, ReportPublicationController and PublicIncidentPhoto | CommunityReviewTest, community-review.spec.ts |
+| Inspect authorized activity records for both roles | RecordWorkspaceActivity, ActivityLogController and ActivityLogsPanel | ActivityLogTest, community-review.spec.ts |

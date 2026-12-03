@@ -39,7 +39,9 @@ export async function reviewIncidentImages(page: Page) {
   const detail = page.getByRole('dialog', { name: 'Hazard report', exact: true });
   const forms = detail.getByRole('form', { name: /^Incident photo \d+ review$/ });
   await expect(forms.first()).toBeVisible();
-  for (const form of await forms.all()) {
+  const next = detail.getByRole('button', { name: 'Next photo', exact: true });
+  for (let index = 1;; index++) {
+    const form = detail.getByRole('form', { name: 'Incident photo ' + index + ' review', exact: true });
     await form.getByLabel('Image review decision', { exact: true }).selectOption('accepted_evidence');
     await form.getByLabel('Image review notes', { exact: true }).fill('Synthetic photo inspected and checked against the independent responder record.');
     await form.getByRole('checkbox', { name: 'I inspected this image and reviewed the available assessment.', exact: true }).check();
@@ -47,6 +49,8 @@ export async function reviewIncidentImages(page: Page) {
     await form.getByRole('button', { name: 'Save image review', exact: true }).click();
     expect((await saved).ok()).toBe(true);
     await expect(form.getByText(/Last decision: accepted evidence/)).toBeVisible();
+    if (!await next.count() || await next.isDisabled()) break;
+    await next.click();
   }
 }
 
@@ -114,4 +118,11 @@ export function verifyReporterFixture(email?: string) {
     cwd: resolve(root, 'hazard-server'), env: { ...phpEnv(), E2E_VERIFIED_REPORTER_EMAIL: email || '' }, encoding: 'utf8', windowsHide: true,
   });
   if (result.status !== 0) throw Error(`Isolated reporter fixture failed: ${result.stderr || result.stdout}`);
+}
+
+// Deterministic background styles; actual bundled Basista/Pangasinan geometry
+// still passes through the real MapLibre worker and WebGL renderer.
+export async function useStableBaseMap(page: Page) {
+  await page.route('https://tiles.openfreemap.org/styles/*', route => route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: 'test-background', type: 'background', paint: { 'background-color': route.request().url().endsWith('/dark') ? '#152b2b' : '#eef2eb' } }] } }));
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') }));
 }

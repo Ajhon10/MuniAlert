@@ -1,5 +1,9 @@
 # Persistent project memory
 
+## Image review and administrator reauthentication — 3 December 2026
+
+Routine municipal work uses the valid signed-in administrator session, current policies and sign-in MFA. Deleting another administrator in Users requires recent verification on the current device. Generating personal recovery codes also requires recent verification. Photo review decisions retain their separate inspection attestation and audit.
+
 ## Hostinger upload security and collaborator reset — 2 December 2026
 
 Production image uploads return 503 when malware scanning is off or unavailable. ClamAV accepts raw TCP on numeric loopback and remote traffic through a verified TLS gateway with a client certificate and key. The verified resident duplicate lookup uses POST with coordinates in the request body and omits candidate distances. Host verification is pending. Collaborators can switch to a new empty local MySQL schema and seed their own starter administrator while keeping the prior schema and key for rollback. See [fresh local database setup](documentation/COLLABORATOR_QUICKSTART.md#replace-an-old-local-database-with-fresh-data) and [Hostinger upload setup](documentation/HOSTINGER_WEB_CLOUD.md#upload-scanner-and-private-r2).

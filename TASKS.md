@@ -1,5 +1,31 @@
 # Phased task tracker
 
+## Verified report review, publication and activity logs — 3 December 2026
+
+- [x] Open accepted reports in a read-only public preview and add an explicit edit action. Review one evidence photo at a time and use the compact map picker for verified locations.
+- [x] Add a separate news composer in the report row actions. Respect reporter choices for names and reviewed images in the feed and share page.
+- [x] Add administrator activity logs with role, action and Philippine date filters. Apply the additive migration to the configured local database.
+- [x] Verified locally with 148 Laravel tests and 17 Chromium scenarios, including a focused rerun of the municipal workflow and reporter sharing checks. Production web build, PHP formatting and static analysis, and generated documentation checks passed.
+
+## Image review spacing and administrator reauthentication — 3 December 2026
+
+- [x] Restore padding inside photo review cards on desktop and mobile.
+- [x] Require recent verification for administrator deletion in Users. Use the signed-in administrator session for routine reviews, settings and account management. Keep sign-in MFA and recovery-code protection.
+- [x] Verified locally with 146 Laravel tests and 21 focused Chromium tests. A final desktop and phone image-review check passed after spacing and notes-field adjustments. Production web and Android asset builds completed.
+
+## Verified report progress and community map photos — 3 December 2026
+
+- [x] Surface the existing resolution stages in verified report details and give administrators a direct route to the response form. Publish only separately written community notes.
+- [x] Preview authorized evidence on the map and provide a reduced public thumbnail after reporter permission and administrator review.
+- [x] Keep the local Vue DevTools dock and inspector highlight accessible in the active native dialog.
+- [x] Applied the additive migration to the configured local MySQL database and verified that report and user counts were preserved. All 146 Laravel tests and 12 focused Chromium tests passed. The live inspector passed source selection and stacked-dialog checks. Production build, Android asset sync, PHP checks and documentation verification passed locally.
+
+## Category-specific reporting and incident verification — 3 December 2026
+
+- [x] Show applicable incident details by category, mark missing required fields and enforce the 13-barangay boundary on new incident pins.
+- [x] Allow authorized administrators to accept remaining incident photos and record the factual verification in one transaction. Make individual image notes optional and label decisions with check, cross and pending icons.
+- [x] Verified locally with 144 Laravel tests and 16 focused Chromium tests. PHP formatting and static analysis, the production client build, Android asset sync and generated documentation checks passed. Municipal boundary acceptance and physical-device testing remain pending.
+
 ## Hostinger upload security and fresh collaborator setup — 2 December 2026
 
 - [x] Require verified resident access for duplicate lookup, keep coordinates out of URLs, and omit distance from results.

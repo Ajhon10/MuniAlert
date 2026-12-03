@@ -32,7 +32,10 @@ class ReportController extends Controller
     {
         $departments = Department::where('is_active', true)->get();
 
-        return ['categories' => Category::whereIn('department_id', $departments->pluck('id'))->get(), 'departments' => $departments];
+        $categories = Category::whereIn('department_id', $departments->pluck('id'))->get()
+            ->map(fn (Category $category) => [...$category->toArray(), 'incident_details' => in_array($category->id, config('hazards.incident_detail_categories'), true)]);
+
+        return ['categories' => $categories, 'departments' => $departments];
     }
 
     public function index(Request $request)
@@ -87,6 +90,9 @@ class ReportController extends Controller
     public function nearby(Request $request)
     {
         $d = $request->validate(['category' => 'required|exists:categories,id', 'latitude' => 'required|numeric|between:-90,90', 'longitude' => 'required|numeric|between:-180,180']);
+        if (! Location::inServiceArea((float) $d['latitude'], (float) $d['longitude'])) {
+            throw ValidationException::withMessages(['latitude' => Location::OUTSIDE_SERVICE_AREA]);
+        }
         $matches = [];
         // The indexed category/time filter and latitude band keep candidate sets small on MySQL.
         $candidates = HazardReport::communityVisible()->where('category_id', $d['category'])->whereNotIn('status', ['resolved', 'closed', 'rejected'])->where('created_at', '>=', now()->subHours(6))->whereRaw('COALESCE(verified_latitude, selected_latitude) BETWEEN (? + 0.0) AND (? + 0.0)', [$d['latitude'] - 0.001, $d['latitude'] + 0.001])->cursor();
@@ -155,13 +161,17 @@ class ReportController extends Controller
     public function update(Request $request, HazardReport $report)
     {
         abort_unless($request->user()->role === 'admin', 403);
-        $data = $request->validate(['status' => ['required', Rule::in(array_keys(Workflow::NEXT))], 'severity' => ['required', Rule::in(['low', 'moderate', 'high', 'critical'])], 'department_id' => 'required|exists:departments,id', 'assigned_responder' => 'nullable|string|min:2|max:100', 'note' => 'required|string|min:5|max:1000', 'verified_latitude' => 'nullable|required_with:verified_longitude|required_if:status,verified|numeric|between:-90,90', 'verified_longitude' => 'nullable|required_with:verified_latitude|required_if:status,verified|numeric|between:-180,180']);
+        $data = $request->validate(['status' => ['required', Rule::in(array_keys(Workflow::NEXT))], 'severity' => ['required', Rule::in(['low', 'moderate', 'high', 'critical'])], 'department_id' => 'required|exists:departments,id', 'assigned_responder' => 'nullable|string|min:2|max:100', 'note' => 'required|string|min:5|max:1000', 'public_progress_note' => 'nullable|string|max:500', 'verified_latitude' => 'nullable|required_with:verified_longitude|required_if:status,verified|numeric|between:-90,90', 'verified_longitude' => 'nullable|required_with:verified_latitude|required_if:status,verified|numeric|between:-180,180']);
         $request->validate(['public_title' => 'prohibited', 'public_summary' => 'prohibited', 'public_reporter_name' => 'prohibited', 'public_occurred_at' => 'prohibited']);
         $report = DB::transaction(function () use ($request, $report, $data) {
             $report = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
             Workflow::check($report->status, $data['status']);
             if (in_array($data['status'], HazardReport::ACCEPTED_STATUSES, true) && ! $report->fact_checked_at) {
                 throw ValidationException::withMessages(['status' => 'Use Fact-check incident to verify and accept this report first.']);
+            }
+            $publicNote = $data['public_progress_note'] ?? null;
+            if ($publicNote !== null && ! in_array($data['status'], HazardReport::ACCEPTED_STATUSES, true)) {
+                throw ValidationException::withMessages(['public_progress_note' => 'Community updates are available for verified reports.']);
             }
             if ($data['status'] === 'rejected') {
                 $data['public_title'] = null;
@@ -170,12 +180,14 @@ class ReportController extends Controller
                 $data['published_by'] = null;
                 $data['public_reporter_name'] = null;
                 $data['public_occurred_at'] = null;
+                $data['map_photo_id'] = null;
+                $data['news_photo_ids'] = null;
             }
             if ($data['status'] === 'assigned' && empty($data['assigned_responder']) && ! $report->assigned_responder) {
                 throw ValidationException::withMessages(['assigned_responder' => 'Assign a responder or response team.']);
             }
             $note = $data['note'];
-            unset($data['note']);
+            unset($data['note'], $data['public_progress_note']);
             $from = $report->status;
             foreach (['verified' => 'verified_at', 'responding' => 'responded_at', 'resolved' => 'resolved_at'] as $status => $field) {
                 if ($data['status'] === $status && ! $report->$field) {
@@ -183,7 +195,7 @@ class ReportController extends Controller
                 }
             }
             $report->update($data);
-            $report->history()->create(['actor_id' => $request->user()->id, 'status' => $report->status, 'note' => $note]);
+            $report->history()->create(['actor_id' => $request->user()->id, 'status' => $report->status, 'note' => $note, 'public_note' => $publicNote]);
             $this->audit($report, $request, 'updated', ['from' => $from, ...$data, 'note' => $note]);
             app(SecurityEvents::class)->record('municipal_response_changed', $request->user(), $request);
             app(ReportUpdates::class)->notify($report, ucfirst(str_replace('_', ' ', $report->status)).': '.$note);
@@ -192,6 +204,27 @@ class ReportController extends Controller
         });
 
         return new HazardResource($report->load(['category', 'department', 'photos', 'history'])->loadCount('confirmations'));
+    }
+
+    public function progress(HazardReport $report)
+    {
+        abort_unless($report->isCommunityVisible(), 404);
+        // Return one entry per milestone and only the explicitly shared notes.
+        $stages = $report->history()->reorder()->whereIn('status', HazardReport::ACCEPTED_STATUSES)
+            ->select('status')->selectRaw('MIN(created_at) AS reached_at')->groupBy('status')->pluck('reached_at', 'status');
+        $updates = $report->history()->reorder()->latest('id')->whereIn('status', HazardReport::ACCEPTED_STATUSES)
+            ->whereNotNull('public_note')->limit(25)->get(['id', 'status', 'public_note', 'created_at'])
+            ->map(fn ($item) => ['id' => $item->id, 'status' => $item->status, 'note' => $item->public_note, 'created_at' => $item->created_at]);
+
+        return response()->json([
+            'status' => $report->status,
+            'milestones' => $stages->map(fn ($date) => CarbonImmutable::parse($date)->toISOString())->merge([
+                'verified' => CarbonImmutable::parse($report->fact_checked_at)->toISOString(),
+                ...($report->responded_at ? ['responding' => CarbonImmutable::parse($report->responded_at)->toISOString()] : []),
+                ...($report->resolved_at ? ['resolved' => CarbonImmutable::parse($report->resolved_at)->toISOString()] : []),
+            ]),
+            'updates' => $updates,
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function confirm(Request $request, HazardReport $report)

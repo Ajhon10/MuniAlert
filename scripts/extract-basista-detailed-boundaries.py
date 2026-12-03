@@ -64,6 +64,8 @@ for kind, prefix, expected in [
     filename = 'basista-barangays.geojson' if kind == 'barangays' else 'pangasinan-cities-municipalities.geojson'
     output = json.dumps({'type': 'FeatureCollection', 'features': features}, ensure_ascii=False, separators=(',', ':')).encode()
     (destination / filename).write_bytes(output)
+    if kind == 'barangays':
+        (root / 'hazard-server/resources/data' / filename).write_bytes(output)
     manifest['outputs'] = [item for item in manifest['outputs'] if item['file'] != filename]
     manifest['outputs'].append({'file': filename, 'features': len(features), 'vertices': vertex_count, 'bytes': len(output), 'sha256': hashlib.sha256(output).hexdigest()})
     sources.append({'level': kind, 'repository': 'https://github.com/altcoder/philippines-psgc-shapefiles', 'archive_sha256': digest, 'archive_bytes': archive.stat().st_size, 'coordinate_system': 'Original WGS84 geographic layer', 'original_source': 'PSA/NAMRIA 2023 via OCHA COD as documented by the upstream maintainer'})

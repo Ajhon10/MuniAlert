@@ -33,8 +33,19 @@ test('citizen registers, reports a compressed photo and confirmed manual locatio
   await expect(page.getByRole('heading', { name: 'Reporter verification', exact: true })).toBeVisible();
   verifyReporterFixture(email);
   await page.getByRole('button', { name: 'Report a hazard', exact: true }).click(); await continueReport(page);
-  await expect(page.getByRole('dialog', { name: 'Report a hazard', exact: true })).toBeVisible();
+  const form = page.getByRole('dialog', { name: 'Report a hazard', exact: true });
+  await expect(form).toBeVisible();
+  await form.getByRole('button', { name: 'Broken streetlight', exact: true }).click();
+  await expect(form.getByLabel('Is anyone injured?', { exact: true })).toHaveCount(0);
+  await expect(form.getByLabel('People affected (optional estimate)', { exact: true })).toHaveCount(0);
+  await expect(form.getByLabel('When did it happen? (optional)', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Fallen tree', exact: true }).click();
+  await form.getByLabel('Is anyone injured?', { exact: true }).selectOption('yes');
+  await form.getByLabel('People affected (optional estimate)', { exact: true }).fill('3');
+  await form.getByRole('button', { name: 'Broken streetlight', exact: true }).click();
+  await form.getByRole('button', { name: 'Fallen tree', exact: true }).click();
+  await expect(form.getByLabel('Is anyone injured?', { exact: true })).toHaveValue('unknown');
+  await expect(form.getByLabel('People affected (optional estimate)', { exact: true })).toHaveValue('');
   const image = await page.evaluate(async () => { const canvas = document.createElement('canvas'); canvas.width = 2500; canvas.height = 2000; const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#4a7d5f'; ctx.fillRect(0, 0, 2500, 2000); return canvas.toDataURL('image/jpeg').split(',')[1]; });
   await page.getByLabel('Add hazard photos').setInputFiles({ name: 'hazard.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(image, 'base64') });
   await expect(page.locator('.photo-preview')).toHaveCount(1);
@@ -42,7 +53,13 @@ test('citizen registers, reports a compressed photo and confirmed manual locatio
   await page.getByRole('button', { name: 'Place pin at map center', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm location', exact: true }).click(); await expect(page.getByRole('button', { name: 'Location confirmed', exact: true })).toBeVisible();
   await page.getByLabel('Barangay', { exact: true }).selectOption('Anambongan'); await page.getByLabel('Street or landmark').fill('Riverside Road');
+  await form.getByRole('button', { name: 'Submit hazard report', exact: true }).click();
+  await expect(form.getByLabel('Report title', { exact: true })).toBeFocused();
+  await expect(form.getByLabel('Description', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+  await expect(form.locator('.report-field-error svg')).toHaveCount(2);
+  await form.screenshot({ path: 'test-results/report-required-fields.png', animations: 'disabled' });
   await page.getByLabel('Report title').fill('Fallen tree near the school gate'); await page.getByLabel('Description', { exact: true }).fill('A large fallen tree is blocking the road next to the school gate.');
+  await expect(form.locator('.report-field-error')).toHaveCount(0);
   const nearbyResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/api/reports/nearby' && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Submit hazard report' }).click();
   const lookup = await nearbyResponse;
@@ -74,13 +91,18 @@ test('citizen registers, reports a compressed photo and confirmed manual locatio
 });
 
 test('GPS location remains unconfirmed until the citizen accepts it and edits reset confirmation', async ({ page, context }) => {
-  await context.grantPermissions(['geolocation']); await context.setGeolocation({ latitude: 14.6, longitude: 120.98, accuracy: 9 });
+  await context.grantPermissions(['geolocation']); await context.setGeolocation({ latitude: 15.864, longitude: 120.399, accuracy: 9 });
   await page.goto('/?demo=1'); await page.getByRole('button', { name: 'Report a hazard', exact: true }).click(); await continueReport(page);
   await page.getByRole('button', { name: 'Use current location' }).click();
   await expect(page.getByRole('button', { name: 'Confirm location', exact: true })).toBeVisible();
   await expect(page.locator('.source-tag')).toHaveText('gps'); await page.getByRole('button', { name: 'Confirm location', exact: true }).click();
   await page.getByRole('button', { name: 'Adjust pin', exact: true }).click(); await page.locator('.picker-map canvas').click({ position: { x: 100, y: 120 } });
   await expect(page.locator('.source-tag')).toHaveText('gps adjusted'); await expect(page.getByRole('button', { name: 'Confirm location', exact: true })).toBeVisible();
+  await context.setGeolocation({ latitude: 14.6, longitude: 120.98, accuracy: 9 });
+  await page.getByRole('button', { name: 'Use current location' }).click();
+  await expect(page.getByText(/hazard pin is outside the 13 barangays/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirm location', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Return map to Basista', exact: true })).toBeVisible();
 });
 
 test('administrator sees operations controls and publishes municipal CMS changes', async ({ page }) => {
@@ -117,12 +139,12 @@ test('verified news supports citizen reactions, comments and sharing', async ({ 
   const citizenToken = (await registration.json()).token as string;
   await page.goto('/');
   const image = await page.evaluate(() => { const canvas = document.createElement('canvas'); canvas.width = 20; canvas.height = 20; const context = canvas.getContext('2d')!; context.fillStyle = '#318863'; context.fillRect(0, 0, 20, 20); return canvas.toDataURL('image/png').split(',')[1]; });
-  const reportResponse = await request.post(`${origin}/api/reports`, { headers: { Accept: 'application/json', Authorization: `Bearer ${citizenToken}` }, multipart: { category_id: 'tree', title: 'Verified news test hazard', description: 'An isolated confirmed report for browser testing.', address: 'Test Road', barangay: 'Anambongan', severity: 'high', selected_latitude: '14.5995', selected_longitude: '120.9842', location_source: 'manual', location_confirmed: '1', 'photos[0]': { name: 'news.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') } } });
+  const reportResponse = await request.post(`${origin}/api/reports`, { headers: { Accept: 'application/json', Authorization: `Bearer ${citizenToken}` }, multipart: { category_id: 'tree', title: 'Verified news test hazard', description: 'An isolated confirmed report for browser testing.', address: 'Test Road', barangay: 'Anambongan', severity: 'high', selected_latitude: '15.864', selected_longitude: '120.399', location_source: 'manual', location_confirmed: '1', 'photos[0]': { name: 'news.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') } } });
   expect(reportResponse.status()).toBe(201);
   const reportId = (await reportResponse.json()).data.id as string;
   const adminToken = await adminApiToken(request, origin);
   await reviewIncidentImagesApi(request, origin, adminToken, reportId);
-  const verify = await request.post(`${origin}/api/admin/reports/${reportId}/verify`, { headers: { Accept: 'application/json', Authorization: `Bearer ${adminToken}` }, data: { confirmed_happened: true, method: 'responder_confirmation', verification_note: 'Independent municipal responders confirmed this fictional test incident.', verified_latitude: 14.5995, verified_longitude: 120.9842 } });
+  const verify = await request.post(`${origin}/api/admin/reports/${reportId}/verify`, { headers: { Accept: 'application/json', Authorization: `Bearer ${adminToken}` }, data: { confirmed_happened: true, method: 'responder_confirmation', verification_note: 'Independent municipal responders confirmed this fictional test incident.', verified_latitude: 15.864, verified_longitude: 120.399 } });
   expect(verify.ok()).toBe(true);
   const published = await request.post(`${origin}/api/admin/reports/${reportId}/post`, { headers: { Accept: 'application/json', Authorization: `Bearer ${adminToken}` }, data: { public_title: 'Verified news test hazard', public_summary: 'The municipal team has confirmed a fallen tree. Please avoid the affected area.', privacy_reviewed: true } });
   expect(published.ok()).toBe(true);

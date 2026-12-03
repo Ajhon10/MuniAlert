@@ -171,7 +171,7 @@ class ReporterVerificationTest extends TestCase
         $this->assertCount(1, Storage::disk('identity')->allFiles());
     }
 
-    public function test_private_encrypted_image_is_admin_only_step_up_protected_and_deleted_on_approval(): void
+    public function test_private_encrypted_image_is_admin_only_and_deleted_on_approval(): void
     {
         $user = $this->applicant();
         $response = $this->postJson('/api/account/identity', $this->upload())->assertOk();
@@ -191,9 +191,6 @@ class ReporterVerificationTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $this->authenticateUser($admin);
         DB::table('personal_access_tokens')->where('tokenable_id', $admin->id)->update(['reauthenticated_at' => now()->subHour()]);
-        $this->getJson('/api/admin/identities/'.$id.'/image')->assertStatus(428);
-        $this->postJson('/api/admin/identities/'.$id.'/review', ['decision' => 'approved', 'checked' => true])->assertStatus(428);
-        $this->authenticateUser($admin->fresh());
         $this->getJson('/api/admin/identities')->assertOk()->assertJsonPath('data.0.applicant_name', $user->name)->assertJsonMissingPath('data.0.path');
         $this->get('/api/admin/identities/'.$id.'/image')->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeader('Cache-Control', 'no-store, private');
         $this->postJson('/api/admin/identities/'.$id.'/review', ['decision' => 'approved', 'checked' => false])->assertUnprocessable();

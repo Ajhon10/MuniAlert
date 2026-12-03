@@ -27,10 +27,11 @@ class EmergencyImageReviewTest extends TestCase
         config(['hazards.photo_disk' => 'evidence', 'image_screening.enabled' => false]);
     }
 
-    private function submit(User $owner, bool $urgent = true): HazardReport
+    private function submit(User $owner, bool $urgent = true, int $photoCount = 1): HazardReport
     {
         $this->authenticateUser($owner);
-        $response = $this->postJson('/api/reports', ['category_id' => 'fire', 'title' => 'PRIVATE emergency title', 'description' => 'PRIVATE original eyewitness description.', 'address' => 'PRIVATE exact address', 'barangay' => 'Anambongan', 'selected_latitude' => 15.864, 'selected_longitude' => 120.399, 'location_source' => 'manual', 'location_confirmed' => true, 'severity' => 'high', 'assistance_needed' => $urgent, 'photos' => [UploadedFile::fake()->image('private-personal-name.png', 50, 50)]])->assertCreated()->assertJsonPath('data.assistance_needed', $urgent);
+        $photos = array_map(fn ($index) => UploadedFile::fake()->image("private-personal-name-$index.png", 50, 50), range(1, $photoCount));
+        $response = $this->postJson('/api/reports', ['category_id' => 'fire', 'title' => 'PRIVATE emergency title', 'description' => 'PRIVATE original eyewitness description.', 'address' => 'PRIVATE exact address', 'barangay' => 'Anambongan', 'selected_latitude' => 15.864, 'selected_longitude' => 120.399, 'location_source' => 'manual', 'location_confirmed' => true, 'severity' => 'high', 'assistance_needed' => $urgent, 'photos' => $photos])->assertCreated()->assertJsonPath('data.assistance_needed', $urgent);
         $response->assertJsonMissingPath('data.photos.0.authenticity');
 
         return HazardReport::findOrFail($response->json('data.id'));
@@ -78,10 +79,12 @@ class EmergencyImageReviewTest extends TestCase
         $review = ['assessment_version' => 0, 'verdict' => 'accepted_evidence', 'review_note' => 'PRIVATE: photo checked against an independent municipal responder record.', 'confirmed_reviewed' => true];
         $this->postJson($url, $review)->assertForbidden();
         $this->authenticateUser($admin);
+        DB::table('personal_access_tokens')->where('tokenable_id', $admin->id)->update(['reauthenticated_at' => now()->subHour()]);
         $this->postJson('/api/admin/reports/'.$report->id.'/verify', $this->factCheck())->assertUnprocessable();
         $this->postJson($url, [...$review, 'confirmed_reviewed' => false])->assertUnprocessable();
         $this->postJson($url, [...$review, 'assessment_version' => 1])->assertStatus(409);
-        $this->postJson($url, [...$review, 'verdict' => 'suspected_ai'])->assertOk();
+        $this->postJson($url, ['assessment_version' => 0, 'verdict' => 'suspected_ai', 'confirmed_reviewed' => true])->assertOk();
+        $this->assertNull($photo->fresh()->review_note);
         $this->postJson('/api/admin/reports/'.$report->id.'/verify', $this->factCheck())->assertUnprocessable();
         $this->postJson($url, $review)->assertOk();
         $this->getJson('/api/reports/'.$report->id)->assertJsonPath('data.photos.0.authenticity.review.verdict', 'accepted_evidence');
@@ -90,6 +93,43 @@ class EmergencyImageReviewTest extends TestCase
         $this->authenticateUser($owner);
         $this->getJson('/api/reports/'.$report->id)->assertJsonMissingPath('data.photos.0.authenticity')->assertDontSee('PRIVATE: photo checked');
         $this->getJson('/api/reports')->assertJsonMissingPath('data.0.assistance_needed')->assertJsonPath('data.0.photos', []);
+    }
+
+    public function test_admin_can_accept_multiple_incident_photos_and_fact_check_atomically(): void
+    {
+        $owner = User::factory()->verifiedReporter()->create();
+        $report = $this->submit($owner, photoCount: 3);
+        [$first, $second, $third] = $report->photos()->get()->all();
+        $second->update(['ai_status' => 'queued', 'assessment_version' => 1]);
+        $url = '/api/admin/reports/'.$report->id.'/verify';
+        $versions = [
+            ['photo_id' => $first->id, 'assessment_version' => 0],
+            ['photo_id' => $second->id, 'assessment_version' => 1],
+            ['photo_id' => $third->id, 'assessment_version' => 0],
+        ];
+        $bulk = [...$this->factCheck(), 'confirmed_all_images' => true, 'image_reviews' => $versions];
+        $this->postJson($url, $bulk)->assertForbidden();
+        $this->authenticateUser(User::factory()->verifiedReporter()->create(['role' => 'admin']));
+        $this->postJson($url, [...$this->factCheck(), 'image_reviews' => $versions])->assertUnprocessable()->assertJsonValidationErrors('confirmed_all_images');
+        $this->postJson($url, [...$bulk, 'image_reviews' => [$versions[0]]])->assertConflict();
+        $this->postJson($url, [...$bulk, 'image_reviews' => [$versions[0], [...$versions[1], 'assessment_version' => 0], $versions[2]]])->assertConflict();
+
+        $photoReview = '/api/admin/reports/'.$report->id.'/photos/'.$second->id.'/review';
+        $this->postJson($photoReview, ['assessment_version' => 1, 'verdict' => 'inconclusive', 'confirmed_reviewed' => true])->assertOk();
+        $this->postJson($url, [...$bulk, 'image_reviews' => [$versions[0], [...$versions[1], 'assessment_version' => 2], $versions[2]]])->assertUnprocessable();
+        $this->assertNull($first->fresh()->reviewed_at);
+        $this->assertNull($report->fresh()->fact_checked_at);
+
+        $this->postJson($photoReview, ['assessment_version' => 2, 'verdict' => 'accepted_evidence', 'confirmed_reviewed' => true])->assertOk();
+        $first->update(['ai_status' => 'queued']);
+        $this->postJson($url, [...$bulk, 'image_reviews' => [$versions[0], $versions[2]]])->assertOk()->assertJsonPath('data.status', 'verified');
+        $this->assertSame('accepted_evidence', $first->fresh()->review_verdict);
+        $this->assertSame('not_assessed', $first->fresh()->ai_status);
+        $this->assertSame(1, $first->fresh()->reviewed_assessment_version);
+        $this->assertNull($first->fresh()->review_note);
+        $this->assertSame('accepted_evidence', $second->fresh()->review_verdict);
+        $this->assertSame('accepted_evidence', $third->fresh()->review_verdict);
+        $this->assertDatabaseHas('audit_logs', ['hazard_report_id' => $report->id, 'action' => 'fact_checked']);
     }
 
     public function test_local_detector_is_loopback_only_and_rejects_redirects_malformed_scores_and_raw_error_leaks(): void

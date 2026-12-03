@@ -33,6 +33,41 @@ class BasistaScopeTest extends TestCase
         $this->postJson('/api/reports', $this->payload(' osmena sr. '))->assertCreated()->assertJsonPath('data.barangay', 'Osmeña Sr.');
     }
 
+    public function test_report_and_nearby_endpoints_reject_pins_outside_the_reference_boundary(): void
+    {
+        $this->seed();
+        $this->authenticateUser(User::factory()->verifiedReporter()->create());
+        // The second point is inside the map extent, but outside all barangay polygons.
+        foreach ([[14.6, 120.98], [15.8392, 120.3651]] as [$latitude, $longitude]) {
+            $this->postJson('/api/reports', [
+                ...$this->payload('Anambongan'), 'selected_latitude' => $latitude, 'selected_longitude' => $longitude,
+            ])->assertUnprocessable()->assertJsonValidationErrors('selected_latitude');
+            $this->postJson('/api/reports/nearby', [
+                'category' => 'fire', 'latitude' => $latitude, 'longitude' => $longitude,
+            ])->assertUnprocessable()->assertJsonValidationErrors('latitude');
+        }
+        $this->assertDatabaseCount('hazard_reports', 0);
+        // The incident pin governs coverage. A distant original GPS reading remains evidence.
+        $this->postJson('/api/reports', [
+            ...$this->payload('Palma'), 'location_source' => 'gps_adjusted', 'gps_latitude' => 14.6, 'gps_longitude' => 120.98, 'gps_accuracy' => 9,
+        ])->assertCreated()->assertJsonPath('data.gps_latitude', 14.6)->assertJsonPath('data.location_review_required', true);
+    }
+
+    public function test_routine_details_are_excluded_unless_immediate_assistance_is_needed(): void
+    {
+        $this->seed();
+        $this->authenticateUser(User::factory()->verifiedReporter()->create());
+        $categories = collect($this->getJson('/api/catalog')->assertOk()->json('categories'))->keyBy('id');
+        $this->assertFalse($categories['streetlight']['incident_details']);
+        $this->assertTrue($categories['accident']['incident_details']);
+
+        $routine = ['category_id' => 'streetlight', 'injuries' => 'yes', 'people_affected' => 4, 'occurred_at' => now()->subHour()->toISOString()];
+        $this->postJson('/api/reports', [...$this->payload('Palma'), ...$routine])->assertCreated()
+            ->assertJsonPath('data.injuries', 'unknown')->assertJsonPath('data.people_affected', null)->assertJsonPath('data.occurred_at', null);
+        $this->postJson('/api/reports', [...$this->payload('Palma'), ...$routine, 'assistance_needed' => true])->assertCreated()
+            ->assertJsonPath('data.injuries', 'yes')->assertJsonPath('data.people_affected', 4)->assertJsonPath('data.assistance_needed', true);
+    }
+
     public function test_scope_contains_exactly_the_thirteen_user_selected_barangays(): void
     {
         $this->assertCount(13, config('municipality.barangays'));

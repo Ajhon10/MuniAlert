@@ -23,7 +23,7 @@ test('administrator reopens with only its persistent device cookie and logout pr
     expect(await returned.evaluate(async () => {
       const csrf = document.cookie.split('; ').find(item => item.startsWith('XSRF-TOKEN='))!.slice(11);
       return (await fetch('/api/admin/dashboard-background', { method: 'POST', headers: { Accept: 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(csrf) } })).status;
-    })).toBe(428);
+    })).toBe(422);
     await accountOption(returned, 'Log out');
     await returned.getByRole('dialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(returned.locator('.header-account')).toContainText('Community guest');

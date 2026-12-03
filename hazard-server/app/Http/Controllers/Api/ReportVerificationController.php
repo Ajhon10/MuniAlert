@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\HazardResource;
+use App\Models\HazardPhoto;
 use App\Models\HazardReport;
+use App\Services\ReportImageReviews;
 use App\Services\ReportUpdates;
 use App\Services\SecurityEvents;
 use Illuminate\Http\Request;
@@ -13,7 +15,7 @@ use Illuminate\Validation\Rule;
 
 class ReportVerificationController extends Controller
 {
-    public function store(Request $request, HazardReport $report)
+    public function store(Request $request, HazardReport $report, ReportImageReviews $reviews)
     {
         abort_unless($request->user()->role === 'admin', 403);
         $data = $request->validate([
@@ -22,15 +24,33 @@ class ReportVerificationController extends Controller
             'verification_note' => 'required|string|min:15|max:1000',
             'verified_latitude' => 'required|numeric|between:-90,90',
             'verified_longitude' => 'required|numeric|between:-180,180',
+            'confirmed_all_images' => $request->has('image_reviews') ? 'required|accepted' : 'sometimes|accepted',
+            'image_reviews' => 'sometimes|array|list|min:1|max:3',
+            'image_reviews.*' => 'required|array:photo_id,assessment_version',
+            'image_reviews.*.photo_id' => 'required|uuid|distinct',
+            'image_reviews.*.assessment_version' => 'required|integer|min:0',
         ]);
-        $report = DB::transaction(function () use ($request, $report, $data) {
+        $report = DB::transaction(function () use ($request, $report, $data, $reviews) {
             $report = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
             abort_if($report->status === 'rejected', 422, 'A rejected report cannot be accepted through this action.');
             abort_unless(in_array($report->status, ['submitted', 'under_verification', ...HazardReport::ACCEPTED_STATUSES], true), 422, 'This report is not in a reviewable state.');
             abort_if($report->fact_checked_at !== null, 422, 'This incident already has a recorded fact-check.');
             $pendingImages = $report->photos()->where('photo_type', 'incident')->where('authenticity_review_required', true)
-                ->where(fn ($images) => $images->whereNull('reviewed_at')->orWhereNull('reviewed_assessment_version')->orWhere('review_verdict', '!=', 'accepted_evidence')->orWhereColumn('reviewed_assessment_version', '!=', 'assessment_version'))->exists();
-            abort_if($pendingImages, 422, 'Review each incident photo and accept its evidence before completing the factual verification. Contact responders first if immediate assistance is needed.');
+                ->lockForUpdate()->get()->reject(fn (HazardPhoto $image) => $image->reviewed_at
+                    && $image->review_verdict === 'accepted_evidence' && $image->reviewed_assessment_version === $image->assessment_version);
+            if (isset($data['image_reviews'])) {
+                $versions = array_column($data['image_reviews'], 'assessment_version', 'photo_id');
+                abort_if($pendingImages->count() !== count($versions) || $pendingImages->contains(
+                    fn (HazardPhoto $image) => ! isset($versions[$image->id]) || (int) $versions[$image->id] !== $image->assessment_version
+                ), 409, 'The incident photo reviews changed. Refresh the report and review the latest assessments.');
+                abort_if($pendingImages->contains(fn (HazardPhoto $image) => $image->review_verdict !== null && $image->review_verdict !== 'accepted_evidence'),
+                    422, 'Resolve any suspected or inconclusive photo decisions individually before accepting this incident.');
+                foreach ($pendingImages as $image) {
+                    $reviews->record($image, $request, 'accepted_evidence', null);
+                }
+            } else {
+                abort_if($pendingImages->isNotEmpty(), 422, 'Review each incident photo and accept its evidence before completing the factual verification. Contact responders first if immediate assistance is needed.');
+            }
             if ($report->status === 'submitted') {
                 $report->history()->create(['actor_id' => $request->user()->id, 'status' => 'under_verification', 'note' => 'Municipal review completed before acceptance.']);
             }

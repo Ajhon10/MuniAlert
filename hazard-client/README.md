@@ -20,7 +20,9 @@ The development command reuses an existing client from this workspace instead of
 
 ### Jump from the browser to a Vue source file
 
-From the MuniAlert root, stop the regular dev server and run `npm.cmd run dev:inspect`. Open `http://localhost:5173` and select the crosshair on the Vue DevTools dock. Hover over the page to see which Vue file renders that element, then click it to open the file and line in VS Code. This mode listens on localhost. Use `npm.cmd run dev` for the regular development server.
+If the Vue DevTools dock is missing, check which command started MuniAlert. Stop the regular dev server with **Ctrl+C** in its terminal. From the MuniAlert root, run `npm.cmd run dev:inspect` and look for **Vue DevTools** in the startup output. Reload `http://localhost:5173/`, then select the crosshair on the dock. Hover over an element to see its source, then click it to open the file and line in VS Code.
+
+Press **Alt+Shift+D** to toggle the DevTools panel, or open `http://localhost:5173/__devtools__/` in a separate window. The dock follows the active dialog in inspector mode, including when a confirmation opens on top. Inspector mode listens on localhost. Use `npm.cmd run dev` when you need the regular server for LAN testing.
 
 Run `npm run typecheck` and `npm run build` to verify the client. For Android, configure a reachable HTTPS `VITE_API_BASE_URL` before `npm run android:sync`.
 

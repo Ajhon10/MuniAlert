@@ -7,6 +7,7 @@ return [
     // The legacy public-photo setting cannot make new evidence public.
     'photo_disk' => env('HAZARD_EVIDENCE_DISK', 'evidence'),
     'location_review_meters' => 250,
+    'incident_detail_categories' => ['accident', 'tree', 'flood', 'fire', 'electrical', 'other'],
     'fcm_project_id' => env('FCM_PROJECT_ID'),
     'fcm_credentials' => env('GOOGLE_APPLICATION_CREDENTIALS'),
 ];

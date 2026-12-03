@@ -38,9 +38,9 @@
 .map-load-error { position: absolute; bottom: 38px; left: 10px; right: 10px; z-index: 2; padding: 12px; border: 1px solid #d5b380; border-radius: 12px; background: #fff8e9; color: #624b22; font-size: 0.8125rem; line-height: 1.5; }
 .map-load-error button { min-height: 44px; margin-right: 8px; padding: 8px; font-weight: 650; text-decoration: underline; }
 .hazard-map .maplibregl-ctrl-attrib { font-size: 0.6875rem !important; line-height: 1.5; }
-.map-inline-style { position: absolute; top: 10px; left: 10px; z-index: 1; background: #ffffffed; border: 1px solid #bdcfc3; border-radius: 12px; padding: 6px 10px; max-width: calc(100% - 78px); }
-.map-inline-style label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.8125rem; color: #31533f; }
-.map-inline-style select { min-height: 44px; max-width: 100%; padding: 6px; border: 0; background: transparent; font-size: 0.9375rem; color: #244c3c; }
+.map-inline-style { --control-height: 36px; --control-padding-block: 5px; --control-padding-inline: 9px; --control-radius: 8px; position: absolute; top: 10px; left: 10px; z-index: 1; max-width: calc(100% - 78px); }
+.map-inline-style select.form-control-select { width: auto; border: 1px solid #bdcfc3; background-color: #ffffffed; font-size: .875rem; color: #244c3c; }
+@media (pointer: coarse) { .map-inline-style { --control-height: 44px; } }
 .boundary-options summary:focus-visible { outline: 3px solid #26765d; outline-offset: 3px; border-radius: 10px; }
 @media (max-width: 639px) { .map-controls { padding: 16px; } .map-control-row { gap: 16px; } .map-mode-picker, .map-category { flex-basis: 100%; } .map-mode-button { flex: 1; padding-inline: 10px; } .boundary-options { flex-basis: 100%; } .map-fit-button { flex: 1; } .map-footer { padding: 12px; } .hazard-map .maplibregl-ctrl-group button { width: 44px; height: 44px; } }
 @media (prefers-contrast: more) { .map-controls, .map-footer { border-color: #456453; } }

@@ -38,6 +38,10 @@ All API/authentication responses now use private/no-store caching and baseline s
 | GET | `/api/reports/{report}/photos/{photo}` | Owner/admin | Authorized WebP bytes; private/no-store; scoped photo ID |
 | POST | `/api/reports/{report}/resolution-photos` | Administrator | One to three private resolution uploads; three total per report |
 | GET | `/api/reports` | Public | Only fact-checked, accepted reports with safe public fields |
+| GET | `/api/reports/{report}/progress` | Public | Current verified stage, recorded milestone dates, and up to 25 recent community notes |
+| GET | `/api/reports/{report}/map-photo` | Public | One approved WebP thumbnail when reporter permission and incident photo review are current |
+| PATCH | `/api/reports/{report}/map-photo-permission` | Report owner | Set `allowed` as a boolean. Withdrawing removes any approved thumbnail. |
+| PUT | `/api/admin/reports/{report}/map-photo` | Administrator | Set an accepted incident `photo_id` with `privacy_reviewed`, or send a null `photo_id` to remove it. Reporter permission is required to publish. |
 | POST | `/api/reports/nearby` | Verified resident | Looks up up to five accepted active duplicate candidates using JSON request coordinates |
 | GET | `/api/settings` | Public | Municipal map center/zoom and emergency hotlines |
 | GET | `/api/badges` | Public | Badge definitions and reward descriptions |
@@ -101,12 +105,12 @@ The following scalar fields are multipart fields, not a single JSON `data` part:
   "title": "Fallen tree along Riverside Road",
   "description": "A fallen tree blocks half of the road near the school entrance.",
   "address": "Riverside Road, beside the school",
-  "barangay": "Anambongan",
+  "barangay": "Palma",
   "severity": "high",
-  "selected_latitude": 14.59963,
-  "selected_longitude": 120.98431,
-  "gps_latitude": 14.599512,
-  "gps_longitude": 120.984221,
+  "selected_latitude": 15.864,
+  "selected_longitude": 120.399,
+  "gps_latitude": 15.8641,
+  "gps_longitude": 120.3991,
   "gps_accuracy": 9.2,
   "location_source": "gps_adjusted",
   "location_confirmed": "1"
@@ -114,6 +118,10 @@ The following scalar fields are multipart fields, not a single JSON `data` part:
 ```
 
 Append one to three image files under `photos[]`. JPEG, PNG, and WebP are accepted only when decoding succeeds. Each upload must already be at most 1 MB and 1920 pixels per side; the server re-encodes it to WebP and enforces the final size again. The provided frontend compresses larger camera photos before sending.
+
+An optional `map_photo_allowed` boolean records the reporter’s permission for a reviewed thumbnail. The default is false. Private originals require owner or administrator authorization.
+
+Each `/api/catalog` category includes an `incident_details` flag. Incident time, injuries and estimated people affected are optional for road accidents, fallen trees, flooding, fire, electrical hazards and other hazards. These inputs also apply whenever `assistance_needed` is true. For routine road damage, overgrown vegetation, broken streetlights and waste or obstruction without immediate assistance, the server excludes those inputs from the stored report.
 
 For `manual`, omit all GPS fields. For `gps` or `gps_adjusted`, provide the complete GPS trio. A `gps` source requires the selected point to equal the GPS point within the documented tolerance. Administrator-only fields such as status, verified coordinates and reporter ID are not accepted from the citizen payload.
 
@@ -136,6 +144,8 @@ The duplicate lookup accepts `category`, `latitude`, and `longitude` in the JSON
 ```
 
 Both verified coordinates are required when transitioning to `verified`. A team/responder is required when transitioning to `assigned`. The allowed progression is documented in the architecture attachment. The caller supplies a response note of 5–1000 characters. Updates preserve original selected/GPS values.
+
+An administrator updating a verified report may add a separate `public_progress_note` of up to 500 characters. This note appears in the public resolution timeline. The private response note and its audit trail stay protected.
 
 ## Push token payload
 
@@ -178,7 +188,7 @@ GET `/api/admin/analytics/export/{format}` accepts the identical query and only 
 
 ## Basista reporting scope
 
-New report submissions accept only the 13 barangays in server `config/municipality.php`, matching Basista Municipal Hall’s user-approved coverage. Case and ASCII spelling variants normalize to the canonical name (for example, `Osmena Sr.` becomes `Osmeña Sr.`). Unknown barangays receive 422 with a `barangay` validation error. Coordinates remain confirmed incident evidence; the reference boundary is not a legal geofence. Existing records are preserved.
+New reports accept the 13 barangays in server `config/municipality.php`, matching Basista Municipal Hall’s approved coverage. Case and ASCII spelling variants normalize to the canonical name. Unknown barangays receive 422 with a `barangay` validation error. Incident pins outside the bundled 13-barangay boundary receive 422 on `selected_latitude` at submission or `latitude` during nearby lookup. The original GPS stays separate from the incident pin.
 
 ## Phase 2 identity contracts
 
@@ -195,9 +205,9 @@ For administrators subject to MFA, a valid email and password return a limited M
 | GET | `/api/security/status` | Current account factor/recovery-count/local-email/delivery flags; no secret values |
 | POST | `/api/security/reauthenticate` | Current password when present plus fresh factor when enabled; current-device proof lasts five minutes |
 | POST | `/api/security/recovery-codes` | Fresh verification required; replace codes once and revoke other credentials |
-| POST | `/api/security/verify-email` | Authenticated request to the stored email. Admins require recent authentication. Each verification link keeps its original 30-minute deadline. Successful verification closes the remaining links for the account. |
+| POST | `/api/security/verify-email` | Authenticated request to the stored email. Each verification link keeps its original 30-minute deadline. Successful verification closes the remaining links for the account. |
 
-Code/proof errors return generic 422; expired/revoked/suspended or insufficient administrator credentials return 401. A sensitive write requiring fresh verification returns 428 with `reauthentication_required`, `password_required` and `mfa_required` before changing data. The client verifies then retries once. Each TOTP step and recovery code is single-use. Setup requires a separately approved operator window. Generic recovery does not auto-login or remove MFA. Admin settings/report/evidence writes also record redacted security events.
+Code/proof errors return generic 422; expired/revoked/suspended or insufficient administrator credentials return 401. Deleting another administrator or regenerating personal recovery codes requires recent verification. When the current-device proof has expired, the endpoint returns 428 with `reauthentication_required`, `password_required` and `mfa_required` before changing data. The client verifies then retries once. Each TOTP step and recovery code is single-use. Setup requires a separately approved operator window. Generic recovery does not auto-login or remove MFA. Admin settings/report/evidence writes also record redacted security events.
 
 Production requires malware scanning for image writes. Infected images return 422. A disabled or unavailable production scanner returns 503 before evidence is accepted. Direct web HTML receives enforced CSP, and static files use the emitted host headers. See [Hostinger security activation](HOSTINGER_WEB_CLOUD.md#upload-scanner-and-private-r2).
 
@@ -206,22 +216,22 @@ Production requires malware scanning for image writes. Infected images return 42
 | Method | Path | Access / behavior |
 | --- | --- | --- |
 | GET | `/api/dashboard-background/{id}` | Public approved decoration only; current UUID or 404; image/webp and nosniff |
-| POST | `/api/admin/dashboard-background` | Administrator plus recent verification; multipart `image` JPG/PNG/WebP, up to 1 MB and 1920px per side; sanitized/scanned through existing pipeline; returns `dashboard_background` URL |
-| DELETE | `/api/admin/dashboard-background` | Administrator plus recent verification; restores default and removes old image |
+| POST | `/api/admin/dashboard-background` | Administrator; multipart `image` JPG/PNG/WebP, up to 1 MB and 1920px per side; sanitized/scanned through existing pipeline; returns `dashboard_background` URL |
+| DELETE | `/api/admin/dashboard-background` | Administrator; restores default and removes old image |
 
-`/api/settings` includes nullable `dashboard_background` URL and no private storage path. Oversized/invalid images return 422, stale sensitive verification returns 428 and enabled-scanner unavailability returns 503. Browser/native login still uses established endpoints; a verified persistent device restores browser access without recent-action proof. Mobile tokens default to no automatic expiry, with logout/security revocation retained.
+`/api/settings` includes nullable `dashboard_background` URL and no private storage path. Oversized/invalid images return 422, enabled-scanner unavailability returns 503. Browser/native login still uses established endpoints; a verified persistent device restores browser access without recent-action proof. Mobile tokens default to no automatic expiry, with logout/security revocation retained.
 
 ## Factual acceptance, reviewed posts and category achievements
 
 | Method | Path | Access / behavior |
 | --- | --- | --- |
 | GET | `/api/admin/stats` | Authenticated administrator; full queue counts including pending |
-| POST | `/api/admin/reports/{report}/verify` | Admin plus recent verification; `confirmed_happened` accepted, `method` site_visit/responder_confirmation/official_record/cross_checked_evidence, `verification_note` 15–1,000 characters, required verified latitude/longitude. Records actor/time and accepts a new report. Repeated checks/rejected records fail 422. |
-| POST | `/api/admin/reports/{report}/post` | Admin plus recent verification and accepted factual review; public_title 5–120, public_summary 15–1,000, privacy_reviewed accepted and optional boolean include_reporter_name. Publishes/edits a separate news post. |
-| DELETE | `/api/admin/reports/{report}/post` | Admin plus recent verification; clears post text/publication metadata, removing feed/share access. |
-| GET | `/news/{report}` | Public HTML share page for a currently published, fact-checked accepted incident; otherwise 404. Escaped reviewed text and social metadata only. |
+| POST | `/api/admin/reports/{report}/verify` | Admin; `confirmed_happened` accepted, `method` site_visit/responder_confirmation/official_record/cross_checked_evidence, `verification_note` 15–1,000 characters, required verified latitude/longitude. Records actor/time and accepts a new report. Repeated checks/rejected records fail 422. |
+| POST | `/api/admin/reports/{report}/post` | Admin with accepted factual review; public_title 5–120, public_summary 15–1,000, privacy_reviewed accepted and optional news_photo_ids array of up to three eligible incident photos. The reporter controls the name and photo permission. |
+| DELETE | `/api/admin/reports/{report}/post` | Admin; clears post text/publication metadata, removing feed/share access. |
+| GET | `/news/{report}` | Public HTML share page for a currently published, fact-checked accepted incident; otherwise 404. Escaped reviewed text, allowed thumbnails, and social metadata. |
 
-Private admin report responses include factual method/note/actor; reporter responses omit those internal review fields. Public data omits original text/photos/private identity/contact fields/GPS and unpublished draft text. A published post may include public_reporter_name and public_occurred_at snapshots taken from the report at explicit publication; callers cannot supply an arbitrary name/time. Without include_reporter_name, existing attribution choice is preserved and a new API-only post remains anonymous. The composer defaults new posts to named credit and previews the choice. Both snapshots are cleared by unpublication/rejection and are null in unpublished public projections. GET `/api/profile` adds `hazard_achievements`: category id/name, verified_count, next_threshold and three levels with id/name/threshold/earned; it never selects another user's profile through query parameters. Status-only legacy records remain private until explicitly reviewed/published. Rejection removes public eligibility and progress; unpublishing alone does not remove accepted-report credit.
+Private admin report responses include factual method/note/actor; reporter responses omit those internal review fields. Public data omits original text/photos/private identity/contact fields/GPS and unpublished draft text. A published post may include public_reporter_name and public_occurred_at snapshots taken from the report at explicit publication; callers cannot supply an arbitrary name/time. Private report responses include the reporter’s sharing preferences and selected news photo IDs. Only the report owner can change the preferences. Existing reports default to anonymous attribution and private photos. Public news returns approved news_photo_urls while sharing is permitted. Both snapshots are cleared by unpublication/rejection and are null in unpublished public projections. GET `/api/profile` adds `hazard_achievements`: category id/name, verified_count, next_threshold and three levels with id/name/threshold/earned; it never selects another user's profile through query parameters. Status-only legacy records remain private until explicitly reviewed/published. Rejection removes public eligibility and progress; unpublishing alone does not remove accepted-report credit.
 
 ## Personal Settings preferences
 
@@ -237,7 +247,9 @@ These personal preference writes do not need administrative recent-action verifi
 | Method | Path | Access / behavior |
 | --- | --- | --- |
 | PATCH | `/api/notifications/{notification}/read` | Current secure account, UUID, current-role owned notification only; unknown/foreign returns404. Marks one idempotently. No admin recent-action prompt; MFA/version checks retained. |
-| POST | `/api/admin/reports/{report}/photos/{photo}/review` | Admin plus recent verification; report-bound photo UUID, assessment_version integer, verdict accepted_evidence/suspected_ai/inconclusive, review_note15–1000 characters, confirmed_reviewed accepted. Stale assessment409. Manual review can cancel pending inference. |
+| POST | `/api/admin/reports/{report}/photos/{photo}/review` | Admin. Takes a report-bound photo UUID, integer `assessment_version`, verdict `accepted_evidence`, `suspected_ai` or `inconclusive`, optional `review_note` up to 1,000 characters, and `confirmed_reviewed`. Returns 409 for a stale assessment. Manual review can cancel pending inference. |
+
+The existing `/api/admin/reports/{report}/verify` action also accepts `confirmed_all_images: true` and `image_reviews`, a list of `photo_id` and `assessment_version` pairs for all required pending incident photos shown to the administrator. The same transaction records the supporting-evidence decisions and factual verification. Changed photo assessments or review sets return 409. Previously suspected or inconclusive photos require individual review before acceptance. The verification method, internal verification note and factual attestation remain required.
 
 POST reports accepts optional boolean assistance_needed; the private resource returns it to owner/admin only. Active admins receive separate safe report_submitted notifications transactionally. GET notifications filters the current role; bulk read retains that scope. Selecting an item still requires the existing report authorization. No arbitrary notification redirect URL is accepted.
 
@@ -256,8 +268,8 @@ Hotline settings additionally accept optional service police/fire/medical/rescue
 | POST `/api/account/identity` | Either role with current policy acceptance; community members also need verified local email; document_type, consent=true, version=current and one multipart image; private JPEG/PNG/WebP <=1 MB, <=1920px; 3 attempts/hour; 409 for already pending/approved; 503 without public privacy contact |
 | DELETE `/api/account/identity` | Own submission only; deletes image and removes optional badge; reporting/admin access is preserved |
 | GET `/api/admin/identities` | Admin; 20 pending nonexpired rows/page, deterministic creation/UUID order |
-| GET `/api/admin/identities/{identity}/image` | Admin plus recent authentication; nonexpired pending image only; authenticated WebP/no-store; 30/minute |
-| POST `/api/admin/identities/{identity}/review` | Admin plus recent authentication; decision=approved/rejected, checked=true; rejection reason=unreadable/name_mismatch/unsupported_document/cannot_verify; locks current account/submission, rejects changed/expired state with 409; deletes image; 20/minute |
+| GET `/api/admin/identities/{identity}/image` | Admin; nonexpired pending image only; authenticated WebP/no-store; 30/minute |
+| POST `/api/admin/identities/{identity}/review` | Admin; decision=approved/rejected, checked=true; rejection reason=unreadable/name_mismatch/unsupported_document/cannot_verify; locks current account/submission, rejects changed/expired state with 409; deletes image; 20/minute |
 
 Web `/auth/register` and native `/api/auth/register` additionally require accepted=true and policy_version=current. Registration queues the existing SMTP challenge when configured; local_email_verified_at remains null until the existing consume endpoint redeems its single-use 30-minute proof. Missing credentials never grant eligibility. Existing users accept policies and send email verification from Settings. POST `/api/reports` and POST `/api/reports/{report}/confirm` return 403 plus verification_required=true until local email and current policies pass (ID is optional), including existing tokens. Profile name changes revoke identity; email changes clear email verification. All private responses remain no-store. See [audit](REPORTER_VERIFICATION_AUDIT_2026-11-24.md).
 
@@ -268,7 +280,15 @@ Both roles accept the current policies (2026-11-24-r3). Community members verify
 
 | Method | Route | Contract |
 | --- | --- | --- |
-| GET | `/api/admin/accounts` | Recent authenticated administrator; 20-row paginated safe account fields |
+| GET | `/api/admin/accounts` | Authenticated administrator; 20-row paginated safe account fields |
 | POST | `/api/admin/accounts` | Name, unused email, private 12–72 byte password; fixed admin role, no auto-verification; MFA setup window 15 minutes |
 | POST | `/api/admin/accounts/{administrator}/enrollment` | Authorize a new 15-minute window only for an active admin without enrolled MFA |
-| DELETE | `/api/admin/accounts/{administrator}` | Refuse current/last active admin; revoke access, soft-delete and retain history/audit |
+| DELETE | `/api/admin/accounts/{administrator}` | Requires recent administrator verification, protects the current and last active accounts, revokes access, soft-deletes the target and retains audit history |
+
+## News sharing preferences and activity logs
+
+| Method | Endpoint | Access and behavior |
+| --- | --- | --- |
+| PATCH | `/api/reports/{report}/post-preferences` | Report owner. Send either or both boolean fields `show_reporter_name` and `news_photos_allowed`. Withdrawing either permission removes the respective name or photos from published news. These fields are also optional on initial submission. |
+| GET | `/api/reports/{report}/news-photo/{photo}` | Public when the post is published, the reporter allows it, and the selected incident photo remains eligible. Returns a bounded WebP thumbnail with caching disabled. |
+| GET | `/api/admin/activity-logs` | Administrator. Returns up to 25 actions per page with actor name and role, action, optional report reference, and timestamp. Optional `role`, `action`, `day` (YYYY-MM-DD in Philippine time), and `page` filters. |

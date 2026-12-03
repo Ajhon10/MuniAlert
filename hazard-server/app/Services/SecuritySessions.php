@@ -38,6 +38,7 @@ class SecuritySessions
         }
         app(SecurityEvents::class)->record('login_succeeded', $user, $request);
         $result['user'] = app(AccountOnboarding::class)->serialize($user);
+        app(ActivityLog::class)->record($user, $request->is('api/auth/register', 'auth/register') ? 'Registered account' : 'Signed in');
 
         return $result;
     }

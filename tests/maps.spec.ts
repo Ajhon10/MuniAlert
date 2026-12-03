@@ -1,11 +1,6 @@
-import { test, expect, continueReport } from './fixtures';
+import { test, expect, continueReport, useStableBaseMap } from './fixtures';
 
-// Deterministic background styles; actual bundled Basista/Pangasinan geometry
-// still passes through the real MapLibre worker and WebGL renderer.
-test.beforeEach(async ({ page }) => {
-  await page.route('https://tiles.openfreemap.org/styles/*', route => route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: 'test-background', type: 'background', paint: { 'background-color': route.request().url().endsWith('/dark') ? '#152b2b' : '#eef2eb' } }] } }));
-  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64') }));
-});
+test.beforeEach(async ({ page }) => useStableBaseMap(page));
 
 test('map filters isolate fire and accidents, stay synchronized, and survive expanding the map', async ({ page }) => {
   await page.goto('/?demo=1');

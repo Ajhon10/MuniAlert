@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AccountMfa;
 use App\Services\AccountRecovery;
+use App\Services\ActivityLog;
 use App\Services\SecurityEvents;
 use App\Services\SecuritySessions;
 use App\Support\PasswordInput;
@@ -29,11 +30,8 @@ class AccountRecoveryController extends Controller
         return ['message' => 'If this account is eligible for recovery, a link will be sent to its verified email. Otherwise contact municipal support.'];
     }
 
-    public function verifyEmail(Request $request, AccountRecovery $recovery, SecuritySessions $sessions): array
+    public function verifyEmail(Request $request, AccountRecovery $recovery): array
     {
-        if ($request->user()->role === 'admin') {
-            $sessions->requireRecent($request);
-        }
         $recovery->request($request->user()->email, 'verify', $request);
 
         return ['message' => 'If email delivery is enabled, a verification link will be sent to your account email.'];
@@ -71,6 +69,7 @@ class AccountRecoveryController extends Controller
             $user->password = $data['password'];
             $sessions->invalidate($user);
             app(SecurityEvents::class)->record('password_recovered_with_code', $user, $request);
+            app(ActivityLog::class)->record($user, 'Recovered account password with code');
 
             return true;
         }, 3);
