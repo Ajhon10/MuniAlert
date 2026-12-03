@@ -7,6 +7,8 @@
 - [x] Add administrator activity logs with role, action and Philippine date filters. Apply the additive migration to the configured local database.
 - [x] Verified locally with 148 Laravel tests and 17 Chromium scenarios, including a focused rerun of the municipal workflow and reporter sharing checks. Production web build, PHP formatting and static analysis, and generated documentation checks passed.
 
+- [x] Update Laravel 12.73.0 to 12.74.0 to address CVE-2026-142612, which the first pre-push dependency audit flagged.
+
 ## Image review spacing and administrator reauthentication — 3 December 2026
 
 - [x] Restore padding inside photo review cards on desktop and mobile.
