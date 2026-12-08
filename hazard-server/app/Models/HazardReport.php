@@ -22,7 +22,7 @@ class HazardReport extends Model
 
     protected function casts(): array
     {
-        return ['assistance_needed' => 'boolean', 'map_photo_allowed' => 'boolean', 'show_reporter_name' => 'boolean', 'news_photos_allowed' => 'boolean', 'news_photo_ids' => 'array', 'selected_latitude' => 'float', 'selected_longitude' => 'float', 'gps_latitude' => 'float', 'gps_longitude' => 'float', 'gps_accuracy' => 'float', 'verified_latitude' => 'float', 'verified_longitude' => 'float', 'location_difference_meters' => 'float', 'verified_at' => 'datetime', 'responded_at' => 'datetime', 'resolved_at' => 'datetime', 'occurred_at' => 'datetime', 'people_affected' => 'integer', 'fact_checked_at' => 'datetime', 'published_at' => 'datetime', 'public_occurred_at' => 'datetime'];
+        return ['assigned_responder_id' => 'integer', 'field_checked_at' => 'datetime', 'assistance_needed' => 'boolean', 'map_photo_allowed' => 'boolean', 'show_reporter_name' => 'boolean', 'news_photos_allowed' => 'boolean', 'news_photo_ids' => 'array', 'selected_latitude' => 'float', 'selected_longitude' => 'float', 'gps_latitude' => 'float', 'gps_longitude' => 'float', 'gps_accuracy' => 'float', 'verified_latitude' => 'float', 'verified_longitude' => 'float', 'location_difference_meters' => 'float', 'verified_at' => 'datetime', 'responded_at' => 'datetime', 'resolved_at' => 'datetime', 'occurred_at' => 'datetime', 'people_affected' => 'integer', 'fact_checked_at' => 'datetime', 'published_at' => 'datetime', 'public_occurred_at' => 'datetime'];
     }
 
     /** @param Builder<static> $query @return Builder<static> */
@@ -35,6 +35,33 @@ class HazardReport extends Model
     public function scopePublished(Builder $query): Builder
     {
         return $query->communityVisible()->whereNotNull('published_at')->whereNotNull('public_title')->where('public_title', '<>', '')->whereNotNull('public_summary')->where('public_summary', '<>', '');
+    }
+
+    /** @param Builder<static> $query @return Builder<static> */
+    public function scopeForOperations(Builder $query, User $user): Builder
+    {
+        return match ($user->role) {
+            'barangay_official' => $user->assigned_barangay
+                ? $query->where('barangay', $user->assigned_barangay) : $query->whereRaw('1 = 0'),
+            'responder' => $query->communityVisible()->where('assigned_responder_id', $user->id),
+            default => abort(403),
+        };
+    }
+
+    public function isAssignedTo(User $user): bool
+    {
+        return $user->role === 'responder' && $this->assigned_responder_id === $user->id && $this->isCommunityVisible();
+    }
+
+    public function canViewPrivate(User $user): bool
+    {
+        return $user->role === 'admin' || $user->id === $this->user_id || $this->isAssignedTo($user)
+            || ($user->role === 'barangay_official' && $user->assigned_barangay === $this->barangay);
+    }
+
+    public function isUrgent(): bool
+    {
+        return $this->assistance_needed || $this->severity === 'critical' || $this->injuries === 'yes';
     }
 
     public function isCommunityVisible(): bool

@@ -39,7 +39,7 @@ class EmergencyImageReviewTest extends TestCase
 
     private function factCheck(): array
     {
-        return ['confirmed_happened' => true, 'method' => 'responder_confirmation', 'verification_note' => 'The municipal responder independently confirmed this synthetic incident.', 'verified_latitude' => 15.864, 'verified_longitude' => 120.399];
+        return ['confirmed_happened' => true, 'method' => 'responder_confirmation', 'urgent_review_reason' => 'The synthetic urgent report requires review before a field visit.', 'verification_note' => 'The municipal responder independently confirmed this synthetic incident.', 'verified_latitude' => 15.864, 'verified_longitude' => 120.399];
     }
 
     public function test_submission_alerts_only_active_admins_and_single_read_is_owned_role_scoped_and_requires_no_step_up(): void

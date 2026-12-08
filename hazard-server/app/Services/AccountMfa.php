@@ -27,7 +27,7 @@ class AccountMfa
         if (! $user->requiresAdministratorMfa() && ! $user->mfa_enabled) {
             return $this->sessions->issue($request, $user, false, $native);
         }
-        abort_if(! $user->mfa_enabled && ! $this->enrollmentAuthorized($user), 422, 'Administrator setup needs operator approval. Ask municipal support to authorize a new enrollment window.');
+        abort_if(! $user->mfa_enabled && ! $this->enrollmentAuthorized($user), 422, 'Staff setup needs operator approval. Ask municipal support to authorize a new enrollment window.');
 
         return $this->challenge($request, $user, $user->mfa_enabled ? 'login' : 'enroll', $native);
     }

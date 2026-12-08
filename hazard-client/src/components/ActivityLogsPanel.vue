@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, History, RefreshCw } from '@lucide/vue';
 import { ref, watch } from 'vue';
+import { roleLabels, type UserRole } from '../types';
 import { api } from '../services/api';
 import DataTable from './DataTable.vue';
 import FormInput from './FormInput.vue';
 import FormSelect from './FormSelect.vue';
 
-type Entry = { id: number; action: string; actor_name: string | null; actor_role: 'admin' | 'citizen'; report_reference: string | null; created_at: string };
+type Entry = { id: number; action: string; actor_name: string | null; actor_role: UserRole; report_reference: string | null; created_at: string };
 type ActivityPage = { data: Entry[]; actions: string[]; meta: { current_page: number; last_page: number; total: number } };
 
 const role = ref('');
@@ -48,7 +49,7 @@ watch([page, refresh], async (_, __, onCleanup) => {
     <div class="activity-filters">
       <label>Actor role
         <FormSelect v-model="role" @change="filter">
-          <option value="">All roles</option><option value="admin">Administrator</option><option value="citizen">Community member</option>
+          <option value="">All roles</option><option v-for="(label, value) in roleLabels" :key="value" :value="value">{{ label }}</option>
         </FormSelect>
       </label>
       <label>Action
@@ -66,7 +67,7 @@ watch([page, refresh], async (_, __, onCleanup) => {
     <DataTable v-else :rows="entries.data" :columns="[{ label: 'Action' }, { label: 'Actor' }, { label: 'Date and time' }]">
       <template #row="{ row: entry }">
         <td><strong>{{ entry.action }}</strong><small v-if="entry.report_reference">{{ entry.report_reference }}</small></td>
-        <td>{{ entry.actor_name || 'Unavailable account' }}<small>{{ entry.actor_role === 'admin' ? 'Administrator' : 'Community member' }}</small></td>
+        <td>{{ entry.actor_name || 'Unavailable account' }}<small>{{ roleLabels[entry.actor_role] }}</small></td>
         <td><time :datetime="entry.created_at">{{ date.format(new Date(entry.created_at)) }} PHT</time></td>
       </template>
     </DataTable>

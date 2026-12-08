@@ -63,7 +63,7 @@ To develop and technically verify a municipal emergency and public hazard report
 
 1. Provide accessible forms for report category, description, barangay, landmark, photographs and confirmed location.
 2. Preserve original GPS and accuracy, user-selected coordinates and administrator-verified coordinates independently.
-3. Implement own-report tracking, municipal review, history, office assignment, response updates and reviewed public news.
+3. Implement citizen tracking, barangay field review, final municipal decisions, verified responder assignments, incident history and reviewed public news.
 4. Require SMTP email verification and current policy acceptance for reporting and administration; offer optional one-ID review for a blue verified profile badge, retain administrator MFA and prohibit self-approval.
 5. Protect evidence and IDs through server-side permissions, private storage, ID-image encryption and documented deletion/expiry.
 6. Provide bounded period/category statistics and municipal exports with an explicit submission/incident date basis.
@@ -224,11 +224,11 @@ The Hostinger web architecture places compiled frontend/API on one HTTPS origin.
 
 ## 3.6 Account and authority design
 
-Community reporting/confirmation requires verified local email and current policy acceptance. Administrators additionally need authenticator MFA. Government ID is voluntary for both roles; missing, pending, rejected, expired or withdrawn ID review does not prevent reporting or administration. A missing public privacy contact prevents ID collection, while ordinary reporting remains available after email/policy setup.
+Community reporting/confirmation requires verified local email and current policy acceptance. Barangay Officials, Municipal Admins and Emergency Responders need authenticator MFA. Government ID is voluntary for all roles; missing, pending, rejected, expired or withdrawn ID review does not prevent reporting or administration. A missing public privacy contact prevents ID collection, while ordinary reporting remains available after email/policy setup.
 
 Volunteers submit one Philippine photo ID with separate consent. It is resized locally, validated, re-encoded and encrypted privately. No ID number, selfie, biometric template or government-registry result is collected. Independent approval awards a blue verified identity badge beside the profile name. Withdrawal/name changes remove the badge. Reviewers cannot approve their own IDs, and a badge never certifies report truth.
 
-Deployment invokes InitialAccountSeeder through the normal seeder. The starter admin uses private environment credentials, enrolls in MFA on first sign-in and accepts the current policies; no ID is required to begin administration. On the Users page, an admin can create another admin, authorize a bounded MFA setup window and delete another account after confirmation. Current/last active account deletion is refused. Removed accounts lose access while soft deletion preserves municipal action history and an actor/target audit. Repeated seeding preserves existing accounts and does not resurrect deleted starter identities. Google/Facebook authentication has been removed; existing email/password and recovery remain.
+Deployment invokes InitialAccountSeeder through the normal seeder. The starter admin uses private environment credentials, enrolls in MFA on first sign-in and accepts the current policies; no ID is required to begin administration. On the Users page, Municipal Admin can provision staff, set an official’s barangay, authorize an MFA enrollment window and remove staff access. Current/last active account deletion is refused. Removed accounts lose access while soft deletion preserves municipal action history and an actor/target audit. Repeated seeding preserves existing accounts and does not resurrect deleted starter identities. Google/Facebook authentication has been removed; existing email/password and recovery remain.
 
 Municipal administrators use Dynamic settings to maintain departments, routing, map defaults, emergency hotlines, dashboard appearance, and verified-report achievement badges. Achievement changes require recent authentication. The badge catalog enforces unique thresholds and updates the definitions used by citizen profiles.
 
@@ -236,7 +236,7 @@ Municipal administrators use Dynamic settings to maintain departments, routing, 
 
 The journey first distinguishes immediate assistance and offers approved contacts. Continuing online does not dispatch a team. Eligible users select a category, prepare photos and confirm location. Nearby accepted hazards can be reviewed before a separate submission.
 
-The server validates the request and photo bounds and stores a reference, originals and initial history. Administrators distinguish location uncertainty, image concerns and factual corroboration. Accepted records may appear in public discovery; news requires another deliberate reviewed publication action. Office assignment and response notes preserve history.
+The server validates the request and photo bounds and stores a reference, originals and initial history. Reports reach officials in the selected barangay and Municipal Admin at submission. Barangay Officials submit on-site findings. Municipal Admin independently verifies or rejects the incident and records an early-decision reason when an urgent case proceeds without the field check. Assigned Emergency Responders get the verified incident and record response progress. Accepted records can appear in public discovery and news requires separate publication approval.
 
 Main states are submitted, under verification, verified, assigned, responding, resolved, closed and rejected. Closed/rejected are terminal in the normal workflow. The technical appendix specifies transitions. Original GPS is never overwritten by an administrator's verified coordinates.
 
@@ -292,7 +292,7 @@ Performance evaluation needs its own data volume, concurrency, request mix, netw
 
 ## 4.1 Status and interpretation
 
-This chapter describes the prototype through 3 December 2026 and retains the dates of earlier verification results. Municipal acceptance and evaluation of satisfaction, response performance and false-report rates remain pending.
+This chapter describes the prototype through 8 December 2026 and retains the dates of earlier verification results. Municipal acceptance and evaluation of satisfaction, response performance and false-report rates remain pending.
 
 Before academic submission, record the precise release/revision and current verification report. Preserve the scope of historical counts and final retests. Changes after a test invalidate an exact-state publication claim until the relevant gate is rerun.
 
@@ -306,7 +306,7 @@ Verified reports show the current response stage, recorded milestone dates and a
 
 ## 4.3 Municipal administration
 
-Authorized administrators inspect evidence, corroborate incidents, record verified coordinates, assign offices/responders and maintain history. An administrator can record acceptance of the remaining incident photos and the factual verification in one action after explicitly confirming both reviews. Individual image review notes are optional. Statistics aggregate filtered records with Philippine date boundaries and explicit date basis. PDF, DOCX and XLSX exports preserve applied filters and use actual document formats. Counts describe records, not necessarily unique incidents or proven causes.
+Barangay Officials get reports within their assigned jurisdiction and record on-site findings. Municipal Admin corroborates evidence and can record an urgent decision before the field check. An assigned Emergency Responder receives the verified incident, gets directions and records progress. An administrator can record acceptance of the remaining incident photos and the factual verification in one action after explicitly confirming both reviews. Individual image review notes are optional. Statistics aggregate filtered records with Philippine date boundaries and explicit date basis. PDF, DOCX and XLSX exports preserve applied filters and use actual document formats. Counts describe records, not necessarily unique incidents or proven causes.
 
 The **Update response** action takes administrators from the resolution stages to the response form. The reporter receives the private response note. A separate community update can describe action taken or work still in progress.
 
@@ -314,13 +314,13 @@ Administrators can review images and carry out municipal work within their authe
 
 Account-scoped inbox notifications are stored independently of Firebase. Optional device delivery needs configuration/scheduling. Hotlines and minimal responder briefs support human coordination; the app does not place automatic calls, guarantee monitoring or establish dispatch.
 
-## 4.4 Verification for both roles
+## 4.4 Account verification
 
-Email and current policies remain necessary for both roles, with authenticator MFA for administrators. One-ID verification is now optional: a resident can report before submitting an ID, while a manually approved submission earns a blue verified identity badge on the profile. Awaiting, failed or withdrawn ID review does not block reporting or administration. Badge withdrawal and account-name changes remove that signal.
+All four roles accept the current policies. Citizens verify email before reporting. Incident staff use authenticator MFA. One-ID verification is now optional: a resident can report before submitting an ID, while a manually approved submission earns a blue verified identity badge on the profile. Awaiting, failed or withdrawn ID review does not block reporting or administration. Badge withdrawal and account-name changes remove that signal.
 
 Independent reviewers cannot approve themselves. Required email/policy state is still checked server-side with existing sessions. Password-based registration/sign-in replaces Google/Facebook authentication; retired provider routes cannot issue credentials.
 
-Initial accounts are generated by deployment seeders using a private starter-admin password. Settings provides admin creation, MFA setup authorization and confirmed removal; no self-deletion or last-active-admin removal is allowed. Deleted admin access is revoked while municipal-history references and action audits remain. Five known local demo accounts were removed in two guarded stages: three current sample logins and two older demo residents. Two other existing accounts and report counts were preserved. No real ID was approved for this work.
+Initial accounts are generated by deployment seeders using a private starter-admin password. Users provides staff creation, MFA setup authorization and confirmed removal; no self-deletion or last-active-admin removal is allowed. Deleted admin access is revoked while municipal-history references and action audits remain. Five known local demo accounts were removed in two guarded stages: three current sample logins and two older demo residents. Two other existing accounts and report counts were preserved. No real ID was approved for this work.
 
 ## 4.5 Technical verification evidence
 
@@ -388,7 +388,7 @@ The administrator report review opens verified reports in a public preview. Edit
 
 MuniAlert supplements municipal reporting and organizes incident evidence/history for the proposed Basista context. The development baseline includes documented owner requirements and an interview review whose respondent did not identify a major breakdown in telephone reporting. The rationale therefore emphasizes organization, traceability and controlled access.
 
-The implementation uses separate Vue/TypeScript and Laravel applications, an Android-capable client and MySQL. It preserves original/selected/verified locations and provides private evidence, municipal workflow, reviewed news, notifications and statistics. Email and current policies apply to both roles; administrator MFA remains required. Optional one-ID review earns a blue profile badge and requires independent approval.
+The implementation uses separate Vue/TypeScript and Laravel applications, an Android-capable client and MySQL. It preserves original/selected/verified locations and provides private evidence, municipal workflow, reviewed news, notifications and statistics. All four roles accept current policies. Citizen reporting requires verified email and incident staff use authenticator MFA. Optional one-ID review earns a blue profile badge and requires independent approval.
 
 ## 5.2 Evidence-supported conclusions
 
@@ -396,7 +396,7 @@ First, the project implements a reporting workflow that preserves separate locat
 
 Second, explicit server contracts and reviewed publication separate public information from private evidence. Tests support the boundaries they exercise. Hosting acceptance and continuing security review remain necessary.
 
-Third, voluntary ID review can offer the same profile trust signal to both roles without blocking residents who decline it. Email/policy requirements and administrator MFA protect access independently. Independent review and no self-approval preserve a meaningful badge boundary without certifying every document or event.
+Third, voluntary ID review offers an optional identity badge across the four roles. Email/policy requirements and administrator MFA protect access independently. Independent review and no self-approval preserve a meaningful badge boundary without certifying every document or event.
 
 Fourth, the project has a defined single-origin Hostinger release process. Actual readiness depends on domain, plan capabilities, configuration, privacy decisions and operational checks. A local build and configured mail password do not establish a working hosted service.
 

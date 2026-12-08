@@ -15,6 +15,13 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
+    public const STAFF_ROLES = ['admin', 'barangay_official', 'responder'];
+
+    public function isStaff(): bool
+    {
+        return in_array($this->role, self::STAFF_ROLES, true);
+    }
+
     protected $attributes = ['role' => 'citizen', 'is_active' => true, 'security_version' => 0, 'mfa_failures' => 0];
 
     /**
@@ -57,7 +64,9 @@ class User extends Authenticatable
 
     public function requiresAdministratorMfa(): bool
     {
-        return $this->role === 'admin' && ! (
+        return $this->isStaff() && ! (
+            $this->role === 'admin'
+            &&
             app()->environment('local')
             && config('initial_accounts.local_password_only') === true
             && $this->mfa_initial_setup_pending

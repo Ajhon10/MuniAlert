@@ -10,19 +10,19 @@ class NotificationController extends Controller
 {
     public function index(Request $r)
     {
-        return $r->user()->notifications()->where('type', $this->type($r))->latest()->limit(50)->get();
+        return $r->user()->notifications()->whereIn('type', $this->types($r))->latest()->limit(50)->get();
     }
 
     public function read(Request $r)
     {
-        $r->user()->unreadNotifications()->where('type', $this->type($r))->update(['read_at' => now()]);
+        $r->user()->unreadNotifications()->whereIn('type', $this->types($r))->update(['read_at' => now()]);
 
         return ['ok' => true];
     }
 
     public function readOne(Request $r, string $notification)
     {
-        $notice = $r->user()->notifications()->where('type', $this->type($r))->findOrFail($notification);
+        $notice = $r->user()->notifications()->whereIn('type', $this->types($r))->findOrFail($notification);
         if (! $notice->read_at) {
             $notice->forceFill(['read_at' => now()])->save();
         }
@@ -30,9 +30,14 @@ class NotificationController extends Controller
         return ['ok' => true];
     }
 
-    private function type(Request $r): string
+    private function types(Request $r): array
     {
-        return $r->user()->role === 'admin' ? 'report_submitted' : 'report_updated';
+        return match ($r->user()->role) {
+            'admin' => ['report_submitted', 'field_check_recorded'],
+            'barangay_official' => ['report_submitted'],
+            'responder' => ['response_assigned'],
+            default => ['report_updated'],
+        };
     }
 
     public function device(Request $r)

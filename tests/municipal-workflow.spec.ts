@@ -1,4 +1,4 @@
-import { test, expect, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, accountOption, useStableBaseMap } from './fixtures';
+import { test, expect, seedOperationsStaff, staffApiToken, recordFieldCheck, reviewIncidentImagesApi, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, accountOption, useStableBaseMap } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function signIn(page: Page, email: string, password: string) {
@@ -7,7 +7,7 @@ async function signIn(page: Page, email: string, password: string) {
   await dialog.getByLabel('Email address').fill(email);
   await dialog.getByLabel('Password', { exact: true }).fill(password);
   await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
-  if (email === 'admin@munialert.test') await finishAdminMfa(page);
+  if (['admin@munialert.test', 'barangay_official@munialert.test', 'responder@munialert.test'].includes(email)) await finishAdminMfa(page);
   await expect(dialog).toHaveCount(0);
 }
 
@@ -40,6 +40,9 @@ test('municipal lifecycle reaches the citizen inbox and community map, and unver
     expect(response.status()).toBe(201);
     reports.push((await response.json()).data);
   }
+  seedOperationsStaff();
+  const official = await staffApiToken(request, origin, 'barangay_official@munialert.test');
+  await recordFieldCheck(request, origin, official, reports[0].id);
   await signIn(page, 'admin@munialert.test', process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole('button', { name: /^Review reports(?: \d+)?$/ }).click();
   await page.getByRole('button', { name: /Municipal lifecycle test hazard/ }).click();
@@ -100,7 +103,7 @@ test('municipal lifecycle reaches the citizen inbox and community map, and unver
       await expect(detail.getByRole('img', { name: 'Resolution evidence photo 1' })).toBeVisible();
     }
     await detail.getByRole('combobox', { name: 'Status', exact: true }).selectOption(status);
-    await detail.getByLabel('Assigned responder or team').fill('Isolated engineering team');
+    if (status === 'assigned') await detail.getByLabel('Emergency responder', { exact: true }).selectOption({ label: 'Synthetic Emergency Responder' });
     await detail.getByLabel('Response update').fill(`Municipal test transition to ${status}.`);
     if (status === 'responding') {
       await detail.getByLabel('Community update (optional)', { exact: true }).fill('The crew is clearing the road.');
@@ -139,7 +142,7 @@ test('municipal lifecycle reaches the citizen inbox and community map, and unver
     await expect(progress.getByText('The crew is clearing the road.', { exact: true })).toBeVisible();
     await expect(progress.locator('time')).toHaveCount(6);
     await expect(communityReport).not.toContainText('Municipal test transition');
-    await expect(communityReport).not.toContainText('Isolated engineering team');
+    await expect(communityReport).not.toContainText('Synthetic Emergency Responder');
   } finally {
     await community.close();
   }
@@ -174,4 +177,89 @@ test('municipal lifecycle reaches the citizen inbox and community map, and unver
   const deleted = await request.get(`${origin}/api/reports/${reports[1].id}`, { headers: { Accept: 'application/json', Authorization: `Bearer ${token}` } });
   expect(deleted.status()).toBe(404);
   expect(errors).toEqual([]);
+});
+test('barangay staff and emergency responders can finish their handoffs on a phone', async ({ page, request, browser, baseURL }) => {
+  test.setTimeout(105000);
+  seedOperationsStaff();
+  const origin = `http://127.0.0.1:${process.env.HAZARD_API_PORT || '18000'}`;
+  const email = `handoff-${Date.now()}@example.test`;
+  const password = 'isolated-handoff-citizen-password';
+  const registration = await request.post(`${origin}/api/auth/register`, { data: { ...policyAcceptance, name: 'Handoff Citizen', email, password } });
+  expect(registration.ok()).toBe(true);
+  verifyReporterFixture(email);
+  await page.goto('/');
+  const bytes = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 25;
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const title = `Synthetic phone handoff ${Date.now()}`;
+  const submitted = await request.post(`${origin}/api/reports`, {
+    headers: { Authorization: `Bearer ${(await registration.json()).token}` },
+    multipart: {
+      category_id: 'tree', title, description: 'Synthetic hazard for the operations browser check.', address: 'Test Road',
+      barangay: 'Anambongan', severity: 'high', selected_latitude: '15.864', selected_longitude: '120.399',
+      location_source: 'manual', location_confirmed: '1',
+      'photos[0]': { name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') },
+    },
+  });
+  expect(submitted.status()).toBe(201);
+  const report = (await submitted.json()).data;
+  const phone = await browser.newContext({ baseURL, viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  try {
+    const local = await phone.newPage();
+    await useStableBaseMap(local);
+    await local.goto('/');
+    await signIn(local, 'barangay_official@munialert.test', process.env.E2E_CITIZEN_PASSWORD!);
+    await expect(local.getByRole('heading', { name: 'Barangay reports', exact: true })).toBeVisible();
+    await local.getByRole('button', { name: 'Open notifications', exact: true }).click();
+    await local.getByRole('dialog', { name: 'Notifications', exact: true }).getByRole('button', { name: new RegExp(report.reference_number) }).click();
+    const field = local.getByRole('dialog', { name: 'Hazard report' });
+    await expect(field.getByRole('link', { name: /Get directions/ })).toBeVisible();
+    await expect(field.getByRole('button', { name: /Verify and accept/ })).toHaveCount(0);
+    await field.getByLabel('What did you find?').selectOption('confirmed');
+    await field.getByRole('textbox', { name: 'On-site findings', exact: true }).fill('The synthetic barangay official observed the incident at the registered site.');
+    await field.getByRole('checkbox', { name: 'I visited the incident location.' }).check();
+    await field.getByRole('button', { name: 'Send field check' }).click();
+    await expect(field.getByText('Field check sent to Municipal Admin.')).toBeVisible();
+    await expect.poll(() => field.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    await field.screenshot({ path: 'test-results/incident-field-check-phone.png' });
+  } finally { await phone.close(); }
+
+  const admin = await adminApiToken(request, origin);
+  const headers = { Authorization: `Bearer ${admin}` };
+  await reviewIncidentImagesApi(request, origin, admin, report.id);
+  const verified = await request.post(`${origin}/api/admin/reports/${report.id}/verify`, {
+    headers,
+    data: { confirmed_happened: true, method: 'barangay_field_check', verification_note: 'The verified site matches the field findings and reviewed evidence.', verified_latitude: 15.864, verified_longitude: 120.399 },
+  });
+  expect(verified.ok()).toBe(true);
+  const responders = await request.get(`${origin}/api/admin/responders`, { headers });
+  expect(responders.ok()).toBe(true);
+  const responder = (await responders.json()).find((item: { name: string }) => item.name === 'Synthetic Emergency Responder');
+  expect(responder).toBeTruthy();
+  const assigned = await request.patch(`${origin}/api/reports/${report.id}`, {
+    headers, data: { status: 'assigned', severity: 'high', department_id: report.department.id, assigned_responder_id: responder.id, note: 'Synthetic response assigned.' },
+  });
+  expect(assigned.ok()).toBe(true);
+
+  const responsePhone = await browser.newContext({ baseURL, viewport: { width: 320, height: 780 }, isMobile: true, hasTouch: true });
+  try {
+    const crew = await responsePhone.newPage();
+    await useStableBaseMap(crew);
+    await crew.goto('/');
+    await signIn(crew, 'responder@munialert.test', process.env.E2E_CITIZEN_PASSWORD!);
+    await expect(crew.getByRole('heading', { name: 'Assigned incidents', exact: true })).toBeVisible();
+    await crew.getByRole('button', { name: 'Open notifications', exact: true }).click();
+    await crew.getByRole('dialog', { name: 'Notifications', exact: true }).getByRole('button', { name: new RegExp(report.reference_number) }).click();
+    const detail = crew.getByRole('dialog', { name: 'Hazard report' });
+    await detail.getByLabel('Response note').fill('The crew is heading to the incident.');
+    await detail.getByRole('button', { name: 'Mark as responding' }).click();
+    await expect(detail.getByText('Response update saved.')).toBeVisible();
+    await detail.getByLabel('Response note').fill('The synthetic crew secured the road.');
+    await detail.getByRole('button', { name: 'Mark as resolved' }).click();
+    await expect(detail.getByText('Resolution recorded.', { exact: false })).toBeVisible();
+    await expect.poll(() => detail.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    await detail.screenshot({ path: 'test-results/incident-response-phone.png' });
+  } finally { await responsePhone.close(); }
 });

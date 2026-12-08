@@ -1,5 +1,12 @@
 # Phased task tracker
 
+## Four-role incident operations — 8 December 2026
+
+- [x] Route citizen submissions to Municipal Admin and the selected barangay’s officials. Record on-site findings and support reasoned urgent municipal decisions.
+- [x] Assign verified incidents to an individual responder, scope private access, and let responders update field progress from a phone.
+- [x] Update policy access disclosures, staff onboarding, the user guide and capstone documents.
+- [x] Exercise the municipal and phone field workflows in Chromium. Verify 31 focused backend tests against a fresh, isolated MySQL 8.0.44 instance.
+
 ## Verified report review, publication and activity logs — 3 December 2026
 
 - [x] Open accepted reports in a read-only public preview and add an explicit edit action. Review one evidence photo at a time and use the compact map picker for verified locations.

@@ -203,3 +203,7 @@ The additive 2026_11_24_000003 migration adds nullable users.deleted_at and admi
 The additive December 3 migration stores `show_reporter_name` and `news_photos_allowed` on `hazard_reports`, defaulting both to false, and a nullable list of approved `news_photo_ids`. Report locks serialize publication, reviewer removal, and permission changes. Existing name snapshots are withheld until the report owner grants permission.
 
 The `activity_logs` table stores the actor ID and role, a defined action label, an optional report reference, and a UTC event timestamp. A nullable foreign key preserves the activity row if its user record is removed. The workspace resolves visible actor names separately and uses indexed role, action, and date filters. Recording starts when the migration and updated application are in use.
+
+## Incident operations schema
+
+The additive incident-operations migration adds nullable `users.assigned_barangay` and report fields for field-check result, note, time and inspecting user, urgent decision reason and the assigned responder user ID. User foreign keys preserve provenance. Staff are soft deleted. The existing `assigned_responder` text retains the historical name snapshot. No legacy report is marked field-checked or linked to a responder by the migration. Barangay and staff indexes support queue routing and reads. History retains the actor and event time for each finding and response transition.
