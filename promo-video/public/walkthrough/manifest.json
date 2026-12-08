@@ -1,0 +1,33 @@
+{
+  "provenance": "Actual Vue interface captured during isolated Chromium tests with fictitious incident and account data. Interface panels exclude sign-in forms and private production records.",
+  "files": [
+    {
+      "name": "report.png",
+      "sha256": "9efb41b55d21b04f50c7a52396bc15c2c448486800888da77db217ef98d6abcd"
+    },
+    {
+      "name": "location.png",
+      "sha256": "42aa8feec2371bc358cdbb473b450ec94922cddbd8fff55612f26550e3829d97"
+    },
+    {
+      "name": "field.png",
+      "sha256": "3926eb5880f4791b03f2e948a0bc4ab3c747069fabfb5a188eb8bc5ea1f13e38"
+    },
+    {
+      "name": "verify.png",
+      "sha256": "5bbc85d2bc5b575dc62bec12cdbcb226206c7fbe2c02b880a7f3c697efbe3e7f"
+    },
+    {
+      "name": "assign.png",
+      "sha256": "99a7a32b2a0b5060e4ac6de4f4b41babf202c5e06399fd8d39e35db0b1e169a1"
+    },
+    {
+      "name": "response.png",
+      "sha256": "808d007b9218a98d78e4abafe2c983151ab3c96d2c7635f2e1fbe9317eaa6e41"
+    },
+    {
+      "name": "tracking.png",
+      "sha256": "3dd8cb983428274d7c732a766e47c2a4e80fe82d961a02b9ba6ae40c7b265bac"
+    }
+  ]
+}

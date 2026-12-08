@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import type { Page, APIRequestContext } from '@playwright/test';
+import type { Locator, Page, APIRequestContext } from '@playwright/test';
 import { test as base, expect } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -26,6 +26,11 @@ export const test = base.extend<{ isolatedCache: void }>({
   }, { auto: true }],
 });
 export { expect };
+
+export async function captureWalkthrough(target: Locator, name: string) {
+  if (process.env.MUNIALERT_CAPTURE_WALKTHROUGH !== '1') return;
+  await target.screenshot({ path: `test-results/walkthrough-${name}.png`, animations: 'disabled' });
+}
 
 export async function continueReport(page: Page, immediate = false) {
   const triage = page.getByRole('dialog', { name: 'Before you report', exact: true });

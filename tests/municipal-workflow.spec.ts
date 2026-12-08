@@ -1,4 +1,4 @@
-import { test, expect, seedOperationsStaff, staffApiToken, recordFieldCheck, reviewIncidentImagesApi, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, accountOption, useStableBaseMap } from './fixtures';
+import { test, expect, captureWalkthrough, seedOperationsStaff, staffApiToken, recordFieldCheck, reviewIncidentImagesApi, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, accountOption, useStableBaseMap } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function signIn(page: Page, email: string, password: string) {
@@ -73,6 +73,7 @@ test('municipal lifecycle reaches the citizen inbox and community map, and unver
       const verify = detail.getByRole('button', { name: 'Verify photos and incident', exact: true });
       await expect(verify).toBeDisabled();
       await detail.getByRole('checkbox', { name: /I accept all remaining incident photos as supporting evidence/ }).check();
+      await captureWalkthrough(verify.locator('xpath=ancestor::section[1]'), 'verify');
       await verify.click();
       await page.getByRole('dialog', { name: 'Accept this verified incident?' }).getByRole('button', { name: 'Accept incident', exact: true }).click();
       const preview = detail.getByRole('article', { name: 'Public preview · verified incident' });
@@ -105,6 +106,7 @@ test('municipal lifecycle reaches the citizen inbox and community map, and unver
     await detail.getByRole('combobox', { name: 'Status', exact: true }).selectOption(status);
     if (status === 'assigned') await detail.getByLabel('Emergency responder', { exact: true }).selectOption({ label: 'Synthetic Emergency Responder' });
     await detail.getByLabel('Response update').fill(`Municipal test transition to ${status}.`);
+    if (status === 'assigned') await captureWalkthrough(detail.locator('.assignment-fields'), 'assign');
     if (status === 'responding') {
       await detail.getByLabel('Community update (optional)', { exact: true }).fill('The crew is clearing the road.');
     }
@@ -220,7 +222,9 @@ test('barangay staff and emergency responders can finish their handoffs on a pho
     await field.getByLabel('What did you find?').selectOption('confirmed');
     await field.getByRole('textbox', { name: 'On-site findings', exact: true }).fill('The synthetic barangay official observed the incident at the registered site.');
     await field.getByRole('checkbox', { name: 'I visited the incident location.' }).check();
-    await field.getByRole('button', { name: 'Send field check' }).click();
+    const sendCheck = field.getByRole('button', { name: 'Send field check' });
+    await captureWalkthrough(sendCheck.locator('xpath=ancestor::section[1]'), 'field');
+    await sendCheck.click();
     await expect(field.getByText('Field check sent to Municipal Admin.')).toBeVisible();
     await expect.poll(() => field.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
     await field.screenshot({ path: 'test-results/incident-field-check-phone.png' });
@@ -254,7 +258,9 @@ test('barangay staff and emergency responders can finish their handoffs on a pho
     await crew.getByRole('dialog', { name: 'Notifications', exact: true }).getByRole('button', { name: new RegExp(report.reference_number) }).click();
     const detail = crew.getByRole('dialog', { name: 'Hazard report' });
     await detail.getByLabel('Response note').fill('The crew is heading to the incident.');
-    await detail.getByRole('button', { name: 'Mark as responding' }).click();
+    const startResponse = detail.getByRole('button', { name: 'Mark as responding' });
+    await captureWalkthrough(startResponse.locator('xpath=ancestor::section[1]'), 'response');
+    await startResponse.click();
     await expect(detail.getByText('Response update saved.')).toBeVisible();
     await detail.getByLabel('Response note').fill('The synthetic crew secured the road.');
     await detail.getByRole('button', { name: 'Mark as resolved' }).click();
