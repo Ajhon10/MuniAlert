@@ -1,5 +1,10 @@
 # Phased task tracker
 
+## Four-role MuniAlert walkthrough
+
+- [x] Add a 75-second Remotion how-to promotion with role graphics, interface callouts, and narration across the citizen, barangay, municipal, and responder handoffs.
+- [x] Capture the interface through isolated Chromium scenarios with fictitious reports and accounts. Verify the capture and narration hashes in the publication gate.
+
 ## Four-role incident operations — 8 December 2026
 
 - [x] Route citizen submissions to Municipal Admin and the selected barangay’s officials. Record on-site findings and support reasoned urgent municipal decisions.
