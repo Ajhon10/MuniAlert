@@ -1,4 +1,4 @@
-import { test, expect, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, openReading, navigateWorkspace, reviewIncidentImages, reviewIncidentImagesApi, accountOption } from './fixtures';
+import { test, expect, seedOperationsStaff, staffApiToken, recordFieldCheck, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, openReading, navigateWorkspace, reviewIncidentImages, reviewIncidentImagesApi, accountOption } from './fixtures';
 import type { APIRequestContext, Page } from '@playwright/test';
 const password = 'isolated-community-review-password';
 async function register(request: APIRequestContext, origin: string, name: string) {
@@ -27,6 +27,9 @@ test('private submissions become accepted alerts and only an explicit admin post
   const owner = await register(request, origin, 'ReviewOwner'); const member = await register(request, origin, 'ReviewMember');
   await page.goto('/'); const bytes = await image(page); const privateTitle = `PRIVATE fire review ${Date.now()}`;
   const id = await submit(request, origin, owner.token, bytes, privateTitle);
+  seedOperationsStaff();
+  const official = await staffApiToken(request, origin, 'barangay_official@munialert.test');
+  await recordFieldCheck(request, origin, official, id);
   const outsider = await browser.newContext({ baseURL }); const ownerBrowser = await browser.newContext({ baseURL });
   try {
     const community = await outsider.newPage(); await login(community, member.email, password);
@@ -178,6 +181,10 @@ test('My reports shows pending accepted and rejected own submissions and legacy 
   const accepted = await submit(request, origin, owner.token, bytes, 'Owner accepted incident');
   const rejected = await submit(request, origin, owner.token, bytes, 'Owner rejected incident');
   await submit(request, origin, other.token, bytes, 'Other member private incident');
+  seedOperationsStaff();
+  const official = await staffApiToken(request, origin, 'barangay_official@munialert.test');
+  await recordFieldCheck(request, origin, official, accepted);
+  await recordFieldCheck(request, origin, official, rejected, 'not_found');
   await reviewIncidentImagesApi(request, origin, admin, accepted);
   expect((await request.post(`${origin}/api/admin/reports/${accepted}/verify`, { headers, data: { confirmed_happened: true, method: 'official_record', verification_note: 'Independent synthetic incident confirmation for the status collection.', verified_latitude: 15.864, verified_longitude: 120.399 } })).ok()).toBe(true);
   expect((await request.patch(`${origin}/api/reports/${rejected}`, { headers, data: { status: 'rejected', severity: 'high', department_id: 'fire', note: 'Synthetic review found this submission was inaccurate.' } })).ok()).toBe(true);
@@ -207,8 +214,11 @@ test('category milestones unlock separately and stay readable with large phone t
   const origin = `http://127.0.0.1:${process.env.HAZARD_API_PORT || '18000'}`;
   const owner = await register(request, origin, 'AchievementOwner');
   await page.goto('/'); const bytes = await image(page); const admin = await adminApiToken(request, origin);
+  seedOperationsStaff();
+  const official = await staffApiToken(request, origin, 'barangay_official@munialert.test');
   for (let index = 0; index < 5; index++) {
     const id = await submit(request, origin, owner.token, bytes, `Synthetic separate fire achievement ${index}`);
+    await recordFieldCheck(request, origin, official, id);
     await reviewIncidentImagesApi(request, origin, admin, id);
     const verified = await request.post(`${origin}/api/admin/reports/${id}/verify`, { headers: { Authorization: `Bearer ${admin}` }, data: { confirmed_happened: true, method: 'official_record', verification_note: `Independent synthetic incident record for fixture ${index}.`, verified_latitude: 15.864, verified_longitude: 120.399 } });
     expect(verified.ok()).toBe(true);

@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\EvidenceController;
 use App\Http\Controllers\Api\IdentityVerificationController;
 use App\Http\Controllers\Api\ImageReviewController;
+use App\Http\Controllers\Api\IncidentOperationsController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PolicyController;
 use App\Http\Controllers\Api\ReportController;
@@ -70,6 +71,7 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
         Route::post('account/identity', [IdentityVerificationController::class, 'store'])->middleware('throttle:3,60,identity-upload');
         Route::delete('account/identity', [IdentityVerificationController::class, 'withdraw']);
         Route::get('admin/activity-logs', [ActivityLogController::class, 'index']);
+        Route::get('admin/responders', [AdminAccountController::class, 'responders'])->middleware('throttle:60,1,operations-read');
         Route::get('admin/accounts', [AdminAccountController::class, 'index']);
         Route::post('admin/accounts', [AdminAccountController::class, 'store'])->middleware('throttle:5,1,admin-create');
         Route::post('admin/accounts/{administrator}/enrollment', [AdminAccountController::class, 'enrollment'])->whereNumber('administrator')->middleware('throttle:5,1,admin-enrollment');
@@ -96,6 +98,10 @@ Route::middleware('throttle:120,1,api-global')->group(function () {
         Route::post('admin/badges', [CommunityController::class, 'createBadge']);
         Route::patch('admin/badges/{badge}', [CommunityController::class, 'saveBadge'])->whereNumber('badge');
         Route::delete('admin/badges/{badge}', [CommunityController::class, 'deleteBadge'])->whereNumber('badge');
+        Route::get('operations/reports', [ReportController::class, 'index'])->name('reports.operations')->middleware('throttle:60,1,operations-read');
+        Route::get('operations/stats', [ReportController::class, 'stats'])->name('reports.operations.stats');
+        Route::post('operations/reports/{report}/field-check', [IncidentOperationsController::class, 'fieldCheck'])->whereUuid('report')->name('reports.field-check')->middleware('throttle:20,1,operations-write');
+        Route::post('operations/reports/{report}/response', [IncidentOperationsController::class, 'response'])->whereUuid('report')->name('reports.response')->middleware('throttle:20,1,operations-write');
         Route::get('reports/mine', [ReportController::class, 'index'])->name('reports.mine');
         Route::get('admin/reports', [ReportController::class, 'index'])->name('reports.admin');
         Route::get('admin/analytics', [AnalyticsController::class, 'index']);

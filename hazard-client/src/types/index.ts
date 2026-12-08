@@ -4,7 +4,11 @@ export type Severity = 'low' | 'moderate' | 'high' | 'critical';
 export type Point = { latitude: number; longitude: number };
 export type GPS = Point & { accuracy: number };
 export type ReadingPreferences = { textSize: number; boldText: boolean; highContrast: boolean; readingSpace: boolean; reduceMotion: boolean; keepMessages: boolean };
-export type User = { account_verified?: boolean; identity_verified?: boolean; account_ready?: boolean; id: number; name: string; email: string; role: 'citizen' | 'admin'; has_password?: boolean; mfa_enabled?: boolean; reading_preferences?: ReadingPreferences | null; email_report_updates?: boolean };
+export const roleLabels = { citizen: 'Citizen', barangay_official: 'Barangay Official', admin: 'Municipal Admin', responder: 'Emergency Responder' } as const;
+export type UserRole = keyof typeof roleLabels;
+export type FieldCheckResult = 'confirmed' | 'not_found' | 'inconclusive';
+export const fieldCheckLabels: Record<FieldCheckResult, string> = { confirmed: 'Incident confirmed on site', not_found: 'Incident not found on site', inconclusive: 'On-site findings inconclusive' };
+export type User = { account_verified?: boolean; identity_verified?: boolean; account_ready?: boolean; id: number; name: string; email: string; role: UserRole; assigned_barangay?: string | null; has_password?: boolean; mfa_enabled?: boolean; reading_preferences?: ReadingPreferences | null; email_report_updates?: boolean };
 export type Category = { id: string; name: string; department_id: string; incident_details?: boolean };
 export type Department = { id: string; name: string; is_active?: boolean };
 export type Hazard = {
@@ -22,6 +26,9 @@ export type Hazard = {
   show_reporter_name?: boolean; news_photos_allowed?: boolean; news_photo_ids?: string[]; news_photo_urls?: string[];
   public_reporter_name?: string | null; public_occurred_at?: string | null;
   map_photo_url?: string | null; map_photo_id?: string | null; map_photo_allowed?: boolean;
+  field_check?: { result: FieldCheckResult; note: string; at: string } | null;
+  barangay_checked_at?: string | null; urgent_review_available?: boolean; urgent_review_reason?: string | null;
+  assigned_responder_id?: number | null; response_version?: number;
   assigned_responder?: string; reporter?: { name: string; email: string }; user_id?: number;
   history?: { id: number; status: Status; note: string; created_at: string }[]; confirmations_count: number;
 };
@@ -31,7 +38,7 @@ export type ReportProgress = {
   updates: { id: number; status: Status; note: string; created_at: string }[];
 };
 export type Stats = { total: number; active: number; pending: number; responding: number; resolved: number };
-export type Notice = { id: string; type?: 'report_updated' | 'report_submitted'; data: { report_id: string; reference_number: string; message: string; category_id?: string; assistance_needed?: boolean }; read_at: string | null; created_at: string };
+export type Notice = { id: string; type?: 'report_updated' | 'report_submitted' | 'field_check_recorded' | 'response_assigned'; data: { report_id: string; reference_number: string; message: string; category_id?: string; assistance_needed?: boolean }; read_at: string | null; created_at: string };
 export type Page = { data: Hazard[]; meta: { total: number; current_page: number; last_page: number } };
 export type Hotline = { name: string; number: string; service?: 'police' | 'fire' | 'medical' | 'rescue' | 'other' | null; area?: string | null; address?: string | null; latitude?: number | null; longitude?: number | null };
 export type MunicipalSettings = { dashboard_background?: string | null; map: Point & { zoom: number }; hotlines: Hotline[] };

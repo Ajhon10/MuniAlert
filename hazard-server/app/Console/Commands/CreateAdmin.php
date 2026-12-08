@@ -12,7 +12,7 @@ class CreateAdmin extends Command
 
     public function handle(): int
     {
-        $this->error('Use db:seed for the initial administrator, then Settings > Administrator accounts to manage administrators.');
+        $this->error('Use db:seed for the initial administrator, then open Users to manage staff accounts.');
 
         return self::FAILURE;
     }

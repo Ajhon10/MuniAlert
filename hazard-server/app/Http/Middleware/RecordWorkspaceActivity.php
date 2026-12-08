@@ -44,6 +44,8 @@ class RecordWorkspaceActivity
         'DELETE admin/reports/{report}/post' => 'Unpublished news post',
         'POST reports' => 'Submitted hazard report',
         'POST reports/nearby' => 'Checked for nearby reports',
+        'POST operations/reports/{report}/field-check' => 'Recorded barangay field check',
+        'POST operations/reports/{report}/response' => 'Recorded responder progress',
         'GET reports/{report}' => 'Viewed private hazard report',
         'PATCH reports/{report}' => 'Updated municipal response',
         'PATCH reports/{report}/map-photo-permission' => 'Updated map photo permission',

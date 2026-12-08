@@ -13,7 +13,8 @@ test('MuniAlert branding and the complete title are readable in the public phone
   await expect(page.getByRole('button', { name: 'Citizen guide', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Read instructions: Private original evidence', exact: true }).click();
   await expect(page.locator('#manual-privacy')).toHaveAttribute('open', '');
-  await expect(page.locator('#manual-privacy')).toContainText('private to the reporter and authorized municipal administrators');
+  await expect(page.locator('#manual-privacy')).toContainText('authorized officials in the selected barangay and the assigned responder');
+  await expect(page.locator('#manual-privacy')).toContainText('Account contact details, original phone GPS and private response notes stay with the reporter and Municipal Admin.');
   for (const width of [320, 360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -43,6 +44,11 @@ test('manual search, audience selection and no-match recovery preserve useful in
   await expect(page.locator('#manual-location')).toBeVisible();
   await expect(page.locator('#manual-location')).toContainText('If GPS is denied or unavailable');
   await expect(page.locator('#manual-analytics')).toHaveCount(0);
+  await search.clear();
+  await page.getByRole('button', { name: 'Barangay guide', exact: true }).click();
+  await expect(page.locator('#manual-field-check')).toContainText('Send field check');
+  await page.getByRole('button', { name: 'Responder guide', exact: true }).click();
+  await expect(page.locator('#manual-response-assignment')).toContainText('Mark as responding');
 });
 
 test('highlighted feature tour covers the phone controls and returns to the manual', async ({ page }) => {

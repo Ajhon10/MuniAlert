@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Services\AccountOnboarding;
 use Illuminate\Database\Seeder;
 
 /** Independent synthetic browser scenarios only; never the maintainer database. */
@@ -31,5 +32,15 @@ class BrowserSecuritySeeder extends Seeder
             throw new \RuntimeException('Missing synthetic recovery fixture.');
         }
         $user->forceFill(['mfa_recovery_codes' => [hash('sha256', $code)]])->save();
+
+        if (env('E2E_OPERATIONS_FIXTURES') === '1') {
+            foreach (['barangay_official' => 'Synthetic Barangay Official', 'responder' => 'Synthetic Emergency Responder'] as $role => $name) {
+                $staff = User::firstOrNew(['email' => $role.'@munialert.test']);
+                $staff->forceFill(['name' => $name, 'role' => $role, 'password' => env('E2E_CITIZEN_PASSWORD'),
+                    'assigned_barangay' => $role === 'barangay_official' ? 'Anambongan' : null,
+                    'mfa_secret' => $secret, 'mfa_confirmed_at' => now(), 'mfa_last_step' => null])->save();
+                app(AccountOnboarding::class)->accept($staff);
+            }
+        }
     }
 }

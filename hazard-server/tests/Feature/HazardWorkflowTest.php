@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\HazardReport;
 use App\Models\User;
+use App\Services\AccountOnboarding;
 use App\Support\Location;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -98,15 +99,17 @@ class HazardWorkflowTest extends TestCase
     public function test_admin_workflow_preserves_original_locations_and_notifies_reporter(): void
     {
         $citizen = $this->citizen();
-        $report = $this->report($citizen, ['gps_latitude' => 14.599, 'gps_longitude' => 120.984, 'gps_accuracy' => 9, 'location_source' => 'gps_adjusted']);
+        $report = $this->report($citizen, ['gps_latitude' => 14.599, 'gps_longitude' => 120.984, 'gps_accuracy' => 9, 'location_source' => 'gps_adjusted', 'assistance_needed' => true]);
         $this->authenticateUser($this->admin());
+        $responder = User::factory()->create(['role' => 'responder', 'mfa_secret' => 'JBSWY3DPEHPK3PXP', 'mfa_confirmed_at' => now()]);
+        app(AccountOnboarding::class)->accept($responder);
         $update = ['severity' => 'high', 'department_id' => 'engineering', 'note' => 'Municipal team reviewed this report.', 'verified_latitude' => 14.6001, 'verified_longitude' => 120.9843];
         $this->patchJson('/api/reports/'.$report->id, [...$update, 'status' => 'resolved'])->assertUnprocessable();
         foreach (['under_verification', 'verified', 'assigned', 'responding', 'resolved', 'closed'] as $status) {
             if ($status === 'verified') {
-                $this->postJson('/api/admin/reports/'.$report->id.'/verify', ['confirmed_happened' => true, 'method' => 'responder_confirmation', 'verification_note' => 'Municipal response team independently confirmed this incident.', 'verified_latitude' => 14.6001, 'verified_longitude' => 120.9843])->assertOk()->assertJsonPath('data.status', $status);
+                $this->postJson('/api/admin/reports/'.$report->id.'/verify', ['confirmed_happened' => true, 'method' => 'responder_confirmation', 'urgent_review_reason' => 'Urgent test incident confirmed through a separate channel.', 'verification_note' => 'Municipal response team independently confirmed this incident.', 'verified_latitude' => 14.6001, 'verified_longitude' => 120.9843])->assertOk()->assertJsonPath('data.status', $status);
             } else {
-                $this->patchJson('/api/reports/'.$report->id, [...$update, 'status' => $status, 'assigned_responder' => 'Engineering team 1'])->assertOk()->assertJsonPath('data.status', $status);
+                $this->patchJson('/api/reports/'.$report->id, [...$update, 'status' => $status, 'assigned_responder_id' => $responder->id])->assertOk()->assertJsonPath('data.status', $status);
             }
         }
         $report->refresh();

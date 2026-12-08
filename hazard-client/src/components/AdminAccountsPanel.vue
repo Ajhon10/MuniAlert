@@ -2,6 +2,9 @@
 import { onMounted, ref, useId } from 'vue';
 import AppForm from './AppForm.vue';
 import FormInput from './FormInput.vue';
+import FormSelect from './FormSelect.vue';
+import municipality from '../config/municipality.json';
+import { roleLabels, type UserRole } from '../types';
 import PasswordInput from './PasswordInput.vue';
 import DataTable from './DataTable.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
@@ -9,10 +12,14 @@ import Modal from './Modal.vue';
 import VerifiedIdentityBadge from './VerifiedIdentityBadge.vue';
 import { api } from '../services/api';
 import { notify, useFeedback } from '../services/feedback';
-type Administrator = { id: number; name: string; email: string; is_active: boolean; mfa_enabled: boolean; mfa_required: boolean; identity_verified: boolean };
+type StaffRole = Exclude<UserRole, 'citizen'>;
+const staffRoles: StaffRole[] = ['admin', 'barangay_official', 'responder'];
+type Administrator = { role: StaffRole; assigned_barangay?: string | null; id: number; name: string; email: string; is_active: boolean; mfa_enabled: boolean; mfa_required: boolean; identity_verified: boolean };
 defineProps<{ accountId: number }>();
 const rows = ref<Administrator[]>([]); const page = ref(1); const lastPage = ref(1);
 const creating = ref(false);
+const role = ref<StaffRole>('admin');
+const barangay = ref('');
 const creationError = ref('');
 const name = ref(''); const email = ref(''); const password = ref(''); const busy = ref(false); const error = ref(''); const selected = ref<Administrator>(); const formId = useId();
 useFeedback([error, creationError]);
@@ -21,6 +28,8 @@ onMounted(load);
 function closeCreation() {
   creating.value = false;
   name.value = '';
+  role.value = 'admin';
+  barangay.value = '';
   email.value = '';
   password.value = '';
   creationError.value = '';
@@ -32,7 +41,7 @@ async function create() {
   try {
     const result = await api<{ message: string }>('/api/admin/accounts', {
       method: 'POST',
-      body: JSON.stringify({ name: name.value, email: email.value, password: password.value }),
+      body: JSON.stringify({ name: name.value, email: email.value, password: password.value, role: role.value, ...(role.value === 'barangay_official' ? { assigned_barangay: barangay.value } : {}) }),
     });
     page.value = 1;
     await load();
@@ -53,23 +62,26 @@ function setupStatus(row: Administrator) {
 }
 </script>
 <template>
-  <section class="cms-card admin-accounts" aria-label="Administrator accounts">
+  <section class="cms-card admin-accounts" aria-label="Staff accounts">
     <header class="admin-accounts-heading">
-      <h2>Administrator accounts</h2>
-      <button class="button primary" type="button" aria-haspopup="dialog" :disabled="busy" @click="creating = true; error = ''">Create administrator</button>
+      <h2>Staff accounts</h2>
+      <button class="button primary" type="button" aria-haspopup="dialog" :disabled="busy" @click="creating = true; error = ''">Create staff account</button>
     </header>
-    <DataTable :rows="rows" :columns="[{label: 'Administrator'}, {label: 'Setup'}, {label: 'Actions'}]"><template #row="{ row }"><td><strong class="admin-name">{{ row.name }} <VerifiedIdentityBadge v-if="row.identity_verified" /></strong><p>{{ row.email }}</p></td><td>{{ setupStatus(row) }}</td><td><div class="admin-actions"><button v-if="row.is_active && row.mfa_required && !row.mfa_enabled" class="button secondary" :disabled="busy" @click="enroll(row)">Allow MFA setup</button><button v-if="row.id !== accountId" class="button secondary" :disabled="busy" @click="selected = row; error = ''">Delete {{ row.name }}</button><span v-else>Current account</span></div></td></template></DataTable>
-    <p v-if="!rows.length" role="status">No administrator accounts loaded.</p><div v-if="lastPage > 1" class="pagination"><button class="button secondary" :disabled="page <= 1 || busy" @click="page--; load()">Previous</button><span>{{ page }} / {{ lastPage }}</span><button class="button secondary" :disabled="page >= lastPage || busy" @click="page++; load()">Next</button></div>
-  </section><ConfirmDialog v-if="selected" title="Delete administrator?" :message="`Remove sign-in access for ${selected.name}? Municipal action history will be retained. You cannot delete your current account or the last active administrator.`" danger confirm-label="Delete administrator" :busy="busy" :error="error" @confirm="remove" @close="selected = undefined" />
-  <Modal v-if="creating" title="Create administrator" @close="!busy && closeCreation()">
+    <DataTable :rows="rows" :columns="[{label: 'Account'}, {label: 'Setup'}, {label: 'Actions'}]"><template #row="{ row }"><td><strong class="admin-name">{{ row.name }} <VerifiedIdentityBadge v-if="row.identity_verified" /></strong><p>{{ row.email }}</p><p>{{ roleLabels[row.role] }}<template v-if="row.assigned_barangay"> ? {{ row.assigned_barangay }}</template></p></td><td>{{ setupStatus(row) }}</td><td><div class="admin-actions"><button v-if="row.is_active && row.mfa_required && !row.mfa_enabled" class="button secondary" :disabled="busy" @click="enroll(row)">Allow MFA setup</button><button v-if="row.id !== accountId" class="button secondary" :disabled="busy" @click="selected = row; error = ''">Delete {{ row.name }}</button><span v-else>Current account</span></div></td></template></DataTable>
+    <p v-if="!rows.length" role="status">No staff accounts loaded.</p><div v-if="lastPage > 1" class="pagination"><button class="button secondary" :disabled="page <= 1 || busy" @click="page--; load()">Previous</button><span>{{ page }} / {{ lastPage }}</span><button class="button secondary" :disabled="page >= lastPage || busy" @click="page++; load()">Next</button></div>
+  </section><ConfirmDialog v-if="selected" title="Delete staff account?" :message="`Remove sign-in access for ${selected.name}? Municipal action history will be retained. You cannot delete your current account or the last active administrator.`" danger confirm-label="Delete account" :busy="busy" :error="error" @confirm="remove" @close="selected = undefined" />
+  <Modal v-if="creating" title="Create staff account" @close="!busy && closeCreation()">
     <AppForm :id="formId" class="form-body" @submit.prevent="create">
-      <label>Administrator name<FormInput v-model="name" name="name" required minlength="2" maxlength="80" autocomplete="off" autofocus /></label>
-      <label>Administrator email<FormInput v-model="email" name="email" type="email" required maxlength="255" autocomplete="off" /></label>
+      <label>Role<FormSelect v-model="role" name="role"><option v-for="item in staffRoles" :key="item" :value="item">{{ roleLabels[item] }}</option></FormSelect></label>
+      <label v-if="role === 'barangay_official'">Assigned barangay<FormSelect v-model="barangay" name="assigned_barangay" required><option value="" disabled>Choose a barangay</option><option v-for="area in municipality.barangays" :key="area">{{ area }}</option></FormSelect></label>
+      <p class="field-help">{{ role === 'admin' ? 'Reviews incidents, assigns responders and manages MuniAlert.' : role === 'barangay_official' ? 'Receives local reports and records on-site findings for one barangay.' : 'Receives verified assignments and records response progress.' }}</p>
+      <label>Full name<FormInput v-model="name" name="name" required minlength="2" maxlength="80" autocomplete="off" autofocus /></label>
+      <label>Email address<FormInput v-model="email" name="email" type="email" required maxlength="255" autocomplete="off" /></label>
       <PasswordInput v-model="password" label="Initial password" autocomplete="new-password" required minlength="12" />
-      <p class="field-help">Share the initial password privately. The new administrator has 15 minutes to enroll an authenticator. Use <strong>Allow MFA setup</strong> on the Users page to open a new setup window.</p>
+      <p class="field-help">Share the initial password privately. The new staff member has 15 minutes to enroll an authenticator. Use <strong>Allow MFA setup</strong> on the Users page to open a new setup window.</p>
     </AppForm>
     <template #footer>
-      <button class="button primary" type="submit" :form="formId" :disabled="busy">{{ busy ? 'Creating administrator…' : 'Create administrator' }}</button>
+      <button class="button primary" type="submit" :form="formId" :disabled="busy">{{ busy ? 'Creating account…' : 'Create staff account' }}</button>
     </template>
   </Modal>
 </template>

@@ -103,7 +103,11 @@ export async function finishAdminMfa(page: Page) {
   await expect(page.getByRole('dialog', { name: 'Welcome to your community' })).toHaveCount(0);
 }
 export async function adminApiToken(request: APIRequestContext, origin: string) {
-  const pending = await request.post(`${origin}/api/auth/login`, { data: { email: 'admin@munialert.test', password: process.env.E2E_ADMIN_PASSWORD }, headers: { Accept: 'application/json' } });
+  return staffApiToken(request, origin, 'admin@munialert.test', process.env.E2E_ADMIN_PASSWORD!);
+}
+
+export async function staffApiToken(request: APIRequestContext, origin: string, email: string, password = process.env.E2E_CITIZEN_PASSWORD!) {
+  const pending = await request.post(`${origin}/api/auth/login`, { data: { email, password }, headers: { Accept: 'application/json' } });
   expect(pending.ok()).toBe(true); const challenge = await pending.json();
   expect(challenge.token).toBeUndefined(); expect(challenge.mfa_required).toBe(true);
   const result = await request.post(`${origin}/api/auth/mfa/verify`, { data: { challenge_token: challenge.challenge_token, code: adminOtp() }, headers: { Accept: 'application/json' } });
@@ -112,7 +116,22 @@ export async function adminApiToken(request: APIRequestContext, origin: string) 
 
 // These fixtures establish already-reviewed citizens for incident tests only.
 // The separate verification suite exercises actual consent/upload/admin review.
-export const policyAcceptance = { accepted: true, policy_version: '2026-11-24-r3' };
+export const policyAcceptance = { accepted: true, policy_version: '2026-12-08-r4' };
+export function seedOperationsStaff() {
+  const result = spawnSync(php, ['artisan', 'db:seed', '--class=BrowserSecuritySeeder', '--force', '--no-ansi'], {
+    cwd: resolve(root, 'hazard-server'), env: { ...phpEnv(), E2E_OPERATIONS_FIXTURES: '1' }, encoding: 'utf8', windowsHide: true,
+  });
+  if (result.status !== 0) throw Error(`Isolated operations fixture failed: ${result.stderr || result.stdout}`);
+}
+
+export async function recordFieldCheck(request: APIRequestContext, origin: string, token: string, id: string, result = 'confirmed') {
+  const check = await request.post(`${origin}/api/operations/reports/${id}/field-check`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { result, visited_site: true, note: 'On-site findings recorded by the synthetic barangay official.' },
+  });
+  expect(check.ok()).toBe(true);
+}
+
 export function verifyReporterFixture(email?: string) {
   const result = spawnSync(php, ['artisan', 'db:seed', '--class=BrowserReporterSeeder', '--force', '--no-ansi'], {
     cwd: resolve(root, 'hazard-server'), env: { ...phpEnv(), E2E_VERIFIED_REPORTER_EMAIL: email || '' }, encoding: 'utf8', windowsHide: true,

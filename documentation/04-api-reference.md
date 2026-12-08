@@ -276,7 +276,7 @@ Web `/auth/register` and native `/api/auth/register` additionally require accept
 
 ## Both-role verification
 
-Both roles accept the current policies (2026-11-24-r3). Community members verify their email in MuniAlert before reporting or confirming hazards. Administrators enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. User/login/profile and verification responses expose server-derived account_ready and identity_verified booleans. account_verified remains a compatibility alias for identity_verified, never an authorization input. Client-supplied role/verification flags cannot award a badge.
+All four roles accept the current policies (2026-12-08-r4). Citizens verify email before reporting or confirming hazards. Staff enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. User/login/profile and verification responses expose server-derived account_ready and identity_verified booleans. account_verified remains a compatibility alias for identity_verified, never an authorization input. Client-supplied role/verification flags cannot award a badge.
 
 | Method | Route | Contract |
 | --- | --- | --- |
@@ -292,3 +292,19 @@ Both roles accept the current policies (2026-11-24-r3). Community members verify
 | PATCH | `/api/reports/{report}/post-preferences` | Report owner. Send either or both boolean fields `show_reporter_name` and `news_photos_allowed`. Withdrawing either permission removes the respective name or photos from published news. These fields are also optional on initial submission. |
 | GET | `/api/reports/{report}/news-photo/{photo}` | Public when the post is published, the reporter allows it, and the selected incident photo remains eligible. Returns a bounded WebP thumbnail with caching disabled. |
 | GET | `/api/admin/activity-logs` | Administrator. Returns up to 25 actions per page with actor name and role, action, optional report reference, and timestamp. Optional `role`, `action`, `day` (YYYY-MM-DD in Philippine time), and `page` filters. |
+
+## Four-role incident operations
+
+| Method and path | Authorization and behavior |
+| --- | --- |
+| GET `/api/operations/reports` | Barangay Official or Emergency Responder. Returns the private scoped queue with existing search, category, status and pagination parameters. Barangay scope uses the report's barangay. Responder scope requires municipal verification and a current assignment to that user. |
+| GET `/api/operations/stats` | The same role scopes, aggregated independently of pagination. |
+| POST `/api/operations/reports/{report}/field-check` | Official in the report's barangay. Requires accepted visited_site, result (confirmed, not_found or inconclusive) and note (15–1,000 chars). Returns the updated incident. A duplicate check or terminal incident returns 409. |
+| POST `/api/operations/reports/{report}/response` | Assigned Emergency Responder only. Requires status (responding or resolved) and note (5–1,000 chars). Returns the updated incident and records the transition and reporter notification. Wrong transition returns 409. |
+| GET `/api/admin/responders` | Municipal Admin only. Optional name search up to 80 characters. Returns up to 50 active eligible responder IDs and names. |
+
+The staff creation endpoint accepts an optional role (admin, barangay_official or responder) and requires a canonical assigned_barangay for a Barangay Official. Without a role it creates a Municipal Admin. It uses the existing setup window and account management checks.
+
+Municipal verification accepts barangay_field_check as a method when the official confirmed the incident. For a regular report, verification and first rejection require findings. For urgent decisions without findings, verify or PATCH requires urgent_review_reason of 15–1,000 characters. The reason is private to Municipal Admin. Assignment requires assigned_responder_id for the Verified → Assigned transition. Reassignment is supported while Assigned or Responding. PATCH accepts a response_version from the private admin response and returns 409 when it is stale. Invalid fields and unmet workflow requirements return 422. Scoped object access failures return 403. All private incident and media routes keep private, no-store responses.
+
+Notification types include report_submitted for Municipal Admin and eligible officials, field_check_recorded for Municipal Admin, response_assigned for the selected responder and report_updated for the citizen. Inbox entries are inserted with their associated state change. Reporter identity, device GPS and internal review notes are omitted from barangay and responder responses.

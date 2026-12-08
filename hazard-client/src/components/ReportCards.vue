@@ -17,7 +17,7 @@ defineEmits<{ select: [report: Hazard]; compose: [report: Hazard] }>();
         <span class="report-summary-title">{{ report.title }}</span>
         <span class="report-summary-location"><MapPin :size="14" aria-hidden="true" />{{ report.barangay }}</span>
         <span class="report-summary-meta">{{ report.reference_number }} · {{ relativeTime(report.created_at) }}</span>
-        <span class="report-summary-tags"><span class="status" :class="report.status">{{ labels[report.status] }}</span><span class="severity" :class="report.severity">{{ report.severity }} priority</span></span>
+        <span class="report-summary-tags"><span class="status" :class="report.status">{{ labels[report.status] }}</span><span class="severity" :class="report.severity">{{ report.severity }} priority</span><span v-if="report.assistance_needed" class="severity critical">Immediate help requested</span><span v-if="report.field_check && !report.fact_checked_at" class="status under_verification">Field check recorded</span></span>
       </span>
       <ChevronRight v-if="!reviewActions" :size="18" aria-hidden="true" />
     </button>

@@ -17,7 +17,7 @@ class AdminCommandTest extends TestCase
         $this->artisan('hazard:admin', [
             'email' => '[admin@example.test](mailto:admin@example.test)',
         ])
-            ->expectsOutput('Use db:seed for the initial administrator, then Settings > Administrator accounts to manage administrators.')
+            ->expectsOutput('Use db:seed for the initial administrator, then open Users to manage staff accounts.')
             ->assertFailed();
     }
 }
