@@ -6,7 +6,7 @@ Application name: **MuniAlert**. Baseline: 2026-10-02. Institution, proponents a
 
 This appendix documents the implementation and testing evidence. It does not invent field research, cloud deployment or evaluation findings.
 
-<!-- Source SHA256: 0415c02284579cdd27573df6aa5bf5461c68cc89dd4a74fffc1a8de3b9051a44 -->
+<!-- Source SHA256: 0aa20e206f801adbb33d23d75273566de3e48c989d0eaf09cbe078697203b6e5 -->
 
 # 01 — Project overview and requirements
 
@@ -1526,7 +1526,7 @@ Deleting an achievement hides it from the catalog and member profiles. Deleting 
 
 ## Prerequisites
 
-Development: Node 22.12 or later compatible with the lockfile, npm, PHP 8.2+ with `gd` (WebP/FreeType), `fileinfo`, `mbstring`, `openssl`, XML/DOM/SimpleXML/XMLReader/XMLWriter, ZIP, PDO MySQL and PDO SQLite, Composer 2, and MySQL. Document exports use locked Dompdf, PHPWord and PhpSpreadsheet packages. Composer resolves against PHP 8.2 to preserve the hosting baseline; this workstation runs commands with PHP 8.5. Run `composer install` after pulling and `composer check-platform-reqs --lock` against the actual CLI/web host. SQLite is required for default tests, not the production database. PHP upload limits must permit the accepted multipart request: `upload_max_filesize=2M`, `post_max_size=8M` are sufficient for three 1-MB photos.
+Development: Node 22.12 or later compatible with the lockfile, npm, PHP 8.3+ with `gd` (WebP/FreeType), `fileinfo`, `mbstring`, `openssl`, XML/DOM/SimpleXML/XMLReader/XMLWriter, ZIP, PDO MySQL and PDO SQLite, Composer 2, and MySQL. Document exports use locked Dompdf, PHPWord and PhpSpreadsheet packages. Composer resolves development dependencies against PHP 8.3 so the code formatter can receive security fixes. The application still requires PHP 8.2+, and production installs without development dependencies (`composer install --no-dev`) remain compatible with that runtime. This workstation runs commands with PHP 8.5. Check development installs with `composer check-platform-reqs --lock`; check production hosts with `composer check-platform-reqs --no-dev --lock`. SQLite is required for default tests, not the production database. PHP upload limits must permit the accepted multipart request: `upload_max_filesize=2M`, `post_max_size=8M` are sufficient for three 1-MB photos.
 
 Production target: **Hostinger Web/Cloud hosting**, one HTTPS origin, PHP/MySQL, compiled Vue assets and one hPanel scheduler cron with bounded push batches. Clients are **Android app + responsive web**. Node is needed only at build time. Follow [the concrete Web/Cloud guide](HOSTINGER_WEB_CLOUD.md), including the private Laravel/public_html split and relocated entry point. No hosting account is provisioned by this repository.
 

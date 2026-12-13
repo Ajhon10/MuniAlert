@@ -92,8 +92,11 @@ const pollReportsNow = useVisiblePolling(signal => refresh(true, signal), () => 
   () => viewingReports() && !demo.value && !restrictedAdmin.value);
 watch(connectionStatus, (status, previous) => {
   if (status === 'connected' && ['offline', 'server-unavailable'].includes(previous) && !demo.value) {
-    if (!synced.value) void refresh(true);
-    else pollReportsNow();
+    // A successful health check only proves the API is reachable; it does not
+    // clear a failed dashboard request. Refresh immediately after recovery,
+    // even when the user has navigated away from a report view.
+    if (viewingReports()) pollReportsNow();
+    else void refresh(true);
   }
 });
 function navigate(next: View) { if (restrictedAdmin.value && !['settings', 'profile', 'guide', 'download'].includes(next)) next = 'settings'; if (next === 'activity') { openNotifications(); return; } if (next === 'reports' && user.value?.role !== 'admin') next = 'map'; const retainMapFilters = ['overview', 'map'].includes(view.value) && ['overview', 'map'].includes(next); if (((next === 'mine') && !demo.value || next === 'profile') && !user.value) { pendingView.value = next; modal.value = 'auth'; mobileNav.value = false; return; } if (['cms', 'analytics', 'users', 'activity-logs'].includes(next) && user.value?.role !== 'admin') return; if (user.value?.role === 'admin' && ['mine', 'activity'].includes(next)) return; view.value = next; const url = new URL(location.href); url.searchParams.delete('news'); if (next === 'overview') url.searchParams.delete('view'); else url.searchParams.set('view', next); if (url.href !== location.href) history.pushState(null, '', url); if (!retainMapFilters) { page.value = 1; search.value = ''; category.value = ''; status.value = ''; } mobileNav.value = false; if (['overview', 'map', 'reports', 'mine', 'activity'].includes(next)) void refresh(); void nextTick(() => { window.scrollTo(0, 0); document.getElementById('main-content')?.focus({ preventScroll: true }); }); }
