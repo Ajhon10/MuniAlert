@@ -1,8 +1,8 @@
 # MuniAlert — Municipal Hazard Reporting
 
-MuniAlert uses email and password sign-in. Production administrators enroll in MFA, and both roles accept the current policies. Residents verify email before submitting reports. Government ID is optional. The standard seed creates a configured starter administrator, and **Users** manages replacement administrators. See [initial-account setup](documentation/TEST_ACCOUNTS.md), [Hostinger checklist](documentation/HOSTINGER_WEB_CLOUD.md) and [editable capstone](documentation/capstone/MUNIALERT-CAPSTONE.docx).
+MuniAlert uses email and password sign-in. Citizens verify email before reporting. Barangay Officials, Municipal Admins and Emergency Responders enroll in MFA. All roles accept the current policies. Government ID is optional. Municipal Admin provisions staff accounts in **Users**. See [initial-account setup](documentation/TEST_ACCOUNTS.md), [Hostinger checklist](documentation/HOSTINGER_WEB_CLOUD.md) and [editable capstone](documentation/capstone/MUNIALERT-CAPSTONE.docx).
 
-[Emergency-first reports, actionable notifications, hazard sounds and private image review](documentation/EMERGENCY_NOTIFICATIONS_IMAGE_REVIEW_2026-11-11.md) records the current workflow; real contacts and a local classifier need configuration.
+Citizen reports reach Municipal Admin and officials in the selected barangay. Municipal Admin can decide an urgent case before the field check by recording a reason and reviewing the evidence. Verified incidents reach Emergency Responders through a direct assignment. [Incident operations](documentation/06-user-manual.md#incident-operations-by-role)
 
 [Settings, saved reading preferences, authenticator 2FA and Gmail readiness](documentation/SETTINGS_2FA_EMAIL_2026-11-11.md) records the earlier refinement. MuniAlert's separate credentials are now configured locally; host-side delivery remains unverified.
 

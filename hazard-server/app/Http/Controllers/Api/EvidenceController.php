@@ -16,7 +16,7 @@ class EvidenceController extends Controller
 {
     public function show(Request $request, HazardReport $report, string $photo)
     {
-        abort_unless($request->user()->role === 'admin' || $request->user()->id === $report->user_id, 403);
+        abort_unless($report->canViewPrivate($request->user()), 403);
         $evidence = $report->photos()->findOrFail($photo);
 
         return Storage::disk($evidence->disk)->response($evidence->path, 'evidence.webp', [
@@ -27,7 +27,7 @@ class EvidenceController extends Controller
 
     public function store(Request $request, HazardReport $report, PhotoStorage $storage)
     {
-        abort_unless($request->user()->role === 'admin', 403);
+        abort_unless($request->user()->role === 'admin' || $report->isAssignedTo($request->user()), 403);
         $request->validate(['photos' => 'required|array|min:1|max:3', 'photos.*' => 'required|file|mimes:jpg,jpeg,png,webp|max:1024|dimensions:max_width=1920,max_height=1920']);
         $photos = [];
         try {
@@ -36,6 +36,7 @@ class EvidenceController extends Controller
             }
             DB::transaction(function () use ($request, $report, $photos) {
                 $locked = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
+                abort_unless($request->user()->role === 'admin' || $locked->isAssignedTo($request->user()), 403);
                 if (! in_array($locked->status, ['assigned', 'responding', 'resolved'], true)) {
                     throw ValidationException::withMessages(['photos' => 'Resolution evidence can be added to assigned, responding or resolved reports.']);
                 }

@@ -28,7 +28,7 @@ class AccountOnboarding
         }
         $accepted = DB::table('policy_acceptances')->where('user_id', $user->id)->where('version', config('onboarding.policy_version'))->exists();
         $emailVerified = $user->local_email_verified_at !== null;
-        $ready = $user->is_active && $accepted && ($user->role === 'admin' || $emailVerified);
+        $ready = $user->is_active && $accepted && ($user->isStaff() || $emailVerified);
         $verified = $ready && $status === 'approved';
 
         return ['email_verified' => $emailVerified, 'policies_accepted' => $accepted,

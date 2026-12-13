@@ -6,7 +6,16 @@ Full capstone title: **Municipal Emergency and Public Hazard Reporting System wi
 
 The user explicitly requested both MP4 exports and an editable preview. This authoring project is separate from the Vue/Laravel application and does not change its stack.
 
-## Deliverables
+## Four-role how-to promotion
+
+The 75-second walkthrough follows a synthetic hazard from **Report a hazard** through the barangay field check, the Municipal Admin decision and verified assignment, the responder's updates, and the citizen's **My reports** timeline. Animated role markers and callouts point out the relevant controls in actual interface captures. The video closes with the guide and emergency-service reminder.
+
+- Open [landscape](http://localhost:3030/WalkthroughLandscape) or [portrait](http://localhost:3030/WalkthroughPortrait) in Remotion Studio after running `npm run dev`.
+- Run `npm run render:walkthrough` for the H.264/AAC MP4s in `out/`.
+- Run `node scripts/verify-output.mjs --walkthrough` to verify both walkthrough exports.
+- Run `npm run check:walkthrough` to validate the seven interface captures and narration clips. Regenerate captures by setting `MUNIALERT_CAPTURE_WALKTHROUGH=1` and running the municipal-workflow and reporting browser specs from the workspace root, then call `node scripts/capture-walkthrough.mjs` here.
+
+## Original 60-second promotion
 
 - `out/MuniAlert-portrait.mp4` — 1080 × 1920, 30 fps, 60 seconds, H.264 with audio.
 - `out/MuniAlert-landscape.mp4` — 1920 × 1080, 30 fps, 60 seconds, H.264 with audio.

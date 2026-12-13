@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { ChevronLeft, ChevronRight, History, RefreshCw } from '@lucide/vue';
 import { ref, watch } from 'vue';
+import { roleLabels, type UserRole } from '../types';
 import { api } from '../services/api';
 import DataTable from './DataTable.vue';
 import FormInput from './FormInput.vue';
 import FormSelect from './FormSelect.vue';
 
 const outcomeLabels = { completed: 'Completed', denied: 'Denied', throttled: 'Rate limited' } as const;
-type Outcome = keyof typeof outcomeLabels;
-type Entry = { id: number; action: string; outcome: Outcome; actor_name: string | null; actor_role: 'admin' | 'citizen'; report_reference: string | null; created_at: string };
+type Entry = { id: number; action: string; outcome: keyof typeof outcomeLabels; actor_name: string | null; actor_role: UserRole; report_reference: string | null; created_at: string };
 type ActivityPage = { data: Entry[]; actions: string[]; meta: { current_page: number; last_page: number; total: number } };
 
 const role = ref('');
@@ -52,7 +52,7 @@ watch([page, refresh], async (_, __, onCleanup) => {
     <div class="activity-filters">
       <label>Actor role
         <FormSelect v-model="role" @change="filter">
-          <option value="">All roles</option><option value="admin">Administrator</option><option value="citizen">Community member</option>
+          <option value="">All roles</option><option v-for="(label, value) in roleLabels" :key="value" :value="value">{{ label }}</option>
         </FormSelect>
       </label>
       <label>Action
@@ -63,8 +63,7 @@ watch([page, refresh], async (_, __, onCleanup) => {
       </label>
       <label>Outcome
         <FormSelect v-model="outcome" @change="filter">
-          <option value="">All outcomes</option>
-          <option v-for="(label, key) in outcomeLabels" :key="key" :value="key">{{ label }}</option>
+          <option value="">All outcomes</option><option value="completed">Completed</option><option value="denied">Denied</option><option value="throttled">Rate limited</option>
         </FormSelect>
       </label>
       <label>Date (PHT)<FormInput v-model="day" type="date" @change="filter" /></label>
@@ -76,7 +75,7 @@ watch([page, refresh], async (_, __, onCleanup) => {
     <DataTable v-else :rows="entries.data" :columns="[{ label: 'Action' }, { label: 'Actor' }, { label: 'Outcome' }, { label: 'Date and time' }]">
       <template #row="{ row: entry }">
         <td><strong>{{ entry.action }}</strong><small v-if="entry.report_reference">{{ entry.report_reference }}</small></td>
-        <td>{{ entry.actor_name || 'Unavailable account' }}<small>{{ entry.actor_role === 'admin' ? 'Administrator' : 'Community member' }}</small></td>
+        <td>{{ entry.actor_name || 'Unavailable account' }}<small>{{ roleLabels[entry.actor_role] }}</small></td>
         <td>{{ outcomeLabels[entry.outcome] }}</td>
         <td><time :datetime="entry.created_at">{{ date.format(new Date(entry.created_at)) }} PHT</time></td>
       </template>
@@ -93,11 +92,11 @@ watch([page, refresh], async (_, __, onCleanup) => {
 </template>
 
 <style scoped>
-.activity-panel { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; container-type: inline-size; }
-.activity-filters { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(145px, 1.5fr) minmax(130px, 1fr) minmax(130px, 1fr) auto; align-items: end; gap: 12px; padding: 16px; }
+.activity-panel { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+.activity-filters { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(170px, 1.5fr) minmax(130px, 1fr) minmax(130px, 1fr) auto; align-items: end; gap: 12px; padding: 16px; }
 .activity-filters label { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
 .activity-panel > p { padding: 16px; }
 .activity-panel :deep(td small) { display: block; color: var(--text-muted); }
 .activity-panel :deep(td) { overflow-wrap: anywhere; }
-@container (max-width: 760px) { .activity-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .activity-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

@@ -1,4 +1,4 @@
-import { test, expect, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, continueReport, reviewIncidentImagesApi, accountOption } from './fixtures';
+import { test, expect, captureWalkthrough, policyAcceptance, verifyReporterFixture, finishAdminMfa, adminApiToken, continueReport, reviewIncidentImagesApi, accountOption } from './fixtures';
 test('demo dashboard filters, details, export, and mobile layout', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/?demo=1');
@@ -49,9 +49,11 @@ test('citizen registers, reports a compressed photo and confirmed manual locatio
   const image = await page.evaluate(async () => { const canvas = document.createElement('canvas'); canvas.width = 2500; canvas.height = 2000; const ctx = canvas.getContext('2d')!; ctx.fillStyle = '#4a7d5f'; ctx.fillRect(0, 0, 2500, 2000); return canvas.toDataURL('image/jpeg').split(',')[1]; });
   await page.getByLabel('Add hazard photos').setInputFiles({ name: 'hazard.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(image, 'base64') });
   await expect(page.locator('.photo-preview')).toHaveCount(1);
+  await captureWalkthrough(form.locator('.photo-preview').locator('xpath=ancestor::fieldset[1]'), 'report');
   await page.getByRole('button', { name: 'Choose location on map' }).click();
   await page.getByRole('button', { name: 'Place pin at map center', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm location', exact: true }).click(); await expect(page.getByRole('button', { name: 'Location confirmed', exact: true })).toBeVisible();
+  await captureWalkthrough(form.locator('.location-heading').locator('xpath=ancestor::fieldset[1]'), 'location');
   await page.getByLabel('Barangay', { exact: true }).selectOption('Anambongan'); await page.getByLabel('Street or landmark').fill('Riverside Road');
   await form.getByRole('button', { name: 'Submit hazard report', exact: true }).click();
   await expect(form.getByLabel('Report title', { exact: true })).toBeFocused();
@@ -76,6 +78,7 @@ test('citizen registers, reports a compressed photo and confirmed manual locatio
   await page.getByRole('button', { name: 'Submit report', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Hazard report', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Report timeline' })).toBeVisible();
+  await captureWalkthrough(page.locator('.timeline'), 'tracking');
   await expect(page.locator('.location-evidence')).toContainText('Not provided — manually pinned');
   await expect.poll(() => page.locator('.detail-photos img').evaluate((img: HTMLImageElement) => img.naturalWidth > 0)).toBe(true);
   await page.getByRole('button', { name: 'Close dialog' }).click();
@@ -139,12 +142,12 @@ test('verified news supports citizen reactions, comments and sharing', async ({ 
   const citizenToken = (await registration.json()).token as string;
   await page.goto('/');
   const image = await page.evaluate(() => { const canvas = document.createElement('canvas'); canvas.width = 20; canvas.height = 20; const context = canvas.getContext('2d')!; context.fillStyle = '#318863'; context.fillRect(0, 0, 20, 20); return canvas.toDataURL('image/png').split(',')[1]; });
-  const reportResponse = await request.post(`${origin}/api/reports`, { headers: { Accept: 'application/json', Authorization: `Bearer ${citizenToken}` }, multipart: { category_id: 'tree', title: 'Verified news test hazard', description: 'An isolated confirmed report for browser testing.', address: 'Test Road', barangay: 'Anambongan', severity: 'high', selected_latitude: '15.864', selected_longitude: '120.399', location_source: 'manual', location_confirmed: '1', 'photos[0]': { name: 'news.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') } } });
+  const reportResponse = await request.post(`${origin}/api/reports`, { headers: { Accept: 'application/json', Authorization: `Bearer ${citizenToken}` }, multipart: { category_id: 'tree', title: 'Verified news test hazard', assistance_needed: '1', description: 'An isolated confirmed report for browser testing.', address: 'Test Road', barangay: 'Anambongan', severity: 'high', selected_latitude: '15.864', selected_longitude: '120.399', location_source: 'manual', location_confirmed: '1', 'photos[0]': { name: 'news.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') } } });
   expect(reportResponse.status()).toBe(201);
   const reportId = (await reportResponse.json()).data.id as string;
   const adminToken = await adminApiToken(request, origin);
   await reviewIncidentImagesApi(request, origin, adminToken, reportId);
-  const verify = await request.post(`${origin}/api/admin/reports/${reportId}/verify`, { headers: { Accept: 'application/json', Authorization: `Bearer ${adminToken}` }, data: { confirmed_happened: true, method: 'responder_confirmation', verification_note: 'Independent municipal responders confirmed this fictional test incident.', verified_latitude: 15.864, verified_longitude: 120.399 } });
+  const verify = await request.post(`${origin}/api/admin/reports/${reportId}/verify`, { headers: { Accept: 'application/json', Authorization: `Bearer ${adminToken}` }, data: { confirmed_happened: true, method: 'responder_confirmation', urgent_review_reason: 'The synthetic emergency was confirmed directly before an on-site inspection.', verification_note: 'Independent municipal responders confirmed this fictional test incident.', verified_latitude: 15.864, verified_longitude: 120.399 } });
   expect(verify.ok()).toBe(true);
   const published = await request.post(`${origin}/api/admin/reports/${reportId}/post`, { headers: { Accept: 'application/json', Authorization: `Bearer ${adminToken}` }, data: { public_title: 'Verified news test hazard', public_summary: 'The municipal team has confirmed a fallen tree. Please avoid the affected area.', privacy_reviewed: true } });
   expect(published.ok()).toBe(true);

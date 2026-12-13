@@ -24,6 +24,18 @@
 - [x] Add the Delete post action and the boolean news_post_deleted flag. Preserve post data and verified-report progress while hiding deleted news from public URLs and search.
 - [x] Apply the additive migration to the local MySQL database. Pass 149 Laravel tests, all four community review browser scenarios across focused runs, PHP formatting/static analysis, the web build and generated documentation checks.
 
+## Four-role MuniAlert walkthrough
+
+- [x] Add a 75-second Remotion how-to promotion with role graphics, interface callouts, and narration across the citizen, barangay, municipal, and responder handoffs.
+- [x] Capture the interface through isolated Chromium scenarios with fictitious reports and accounts. Verify the capture and narration hashes in the publication gate.
+
+## Four-role incident operations — 8 December 2026
+
+- [x] Route citizen submissions to Municipal Admin and the selected barangay’s officials. Record on-site findings and support reasoned urgent municipal decisions.
+- [x] Assign verified incidents to an individual responder, scope private access, and let responders update field progress from a phone.
+- [x] Update policy access disclosures, staff onboarding, the user guide and capstone documents.
+- [x] Exercise the municipal and phone field workflows in Chromium. Verify 31 focused backend tests against a fresh, isolated MySQL 8.0.44 instance.
+
 ## Verified report review, publication and activity logs — 3 December 2026
 
 - [x] Open accepted reports in a read-only public preview and add an explicit edit action. Review one evidence photo at a time and use the compact map picker for verified locations.

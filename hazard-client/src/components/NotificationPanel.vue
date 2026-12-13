@@ -15,7 +15,7 @@ defineEmits<{ close: []; open: [notice: Notice]; readAll: []; push: []; signIn: 
 </script>
 <template>
   <Modal title="Notifications" @close="$emit('close')"><div ref="inbox" class="form-body notification-inbox" :style="{ '--notification-height': rowHeight }">
-    <p>{{ admin ? 'New hazards for municipal review. Select an alert to open the report queue and its details.' : 'Select an update to open the related report in My reports.' }}</p>
+    <p>{{ admin ? 'Select an alert to open the related incident in your workspace.' : 'Select an update to open the related report in My reports.' }}</p>
     <p v-if="busy" role="status">Opening the related report…</p>
     <p v-if="!signedIn">Sign in to see your private notifications.</p><button v-if="!signedIn" class="button primary" @click="$emit('signIn')">Sign in</button>
     <template v-else><div class="button-row"><span role="status">{{ unread }} unread</span><button type="button" class="button secondary" :disabled="!unread || busy || demo" @click="$emit('readAll')"><CheckCheck :size="18" aria-hidden="true" />Mark all read</button><button v-if="!admin" type="button" class="button secondary" :disabled="pushBusy || demo" @click="$emit('push')">{{ pushBusy ? 'Enabling…' : 'Enable push' }}</button></div>

@@ -1,4 +1,4 @@
-export type ManualAudience = 'citizen' | 'admin';
+export type ManualAudience = 'citizen' | 'admin' | 'barangay_official' | 'responder';
 export type ManualSection = { id: string; audience: ManualAudience | 'all'; title: string; summary: string; steps: string[]; note?: string; keywords?: string };
 
 export const manualSections: ManualSection[] = [
@@ -10,7 +10,7 @@ export const manualSections: ManualSection[] = [
   ], keywords: 'emergency accident assistance urgent yes no hotline agency nearby search no load call internet' },
   { id: 'notification-center', audience: 'all', title: 'Open a report from a notification', summary: 'The bell opens your private updates without a sidebar page.', steps: [
     'Open the bell, or Updates in the mobile dock. Sign in if prompted. Notifications is no longer a sidebar destination.',
-    'Select an item to open its report in My reports or the administrator review queue. Only that item becomes read. Mark all read is available separately.',
+    'Select an item to open its report in My reports or your incident queue. Only that item becomes read. Mark all read is available separately.',
     'Unavailable or unauthorized reports stay protected and show a message. Never assume a notification means an emergency team was dispatched.',
     'The Help tour button sits above the phone dock. Use the tour’s close button to dismiss it and return focus to Help tour. The searchable manual remains in Settings.',
   ], keywords: 'notification bell inbox update unread navigate report floating help highlighted tour guide' },
@@ -29,7 +29,7 @@ export const manualSections: ManualSection[] = [
   ], keywords: 'password show hide eye validation toast error required check duplicate focus' },
   { id: 'community-visibility', audience: 'all', title: 'Understand which reports are visible', summary: 'Your submissions are private; accepted hazards and published news are separate.', steps: [
     'Dashboard and Hazard map show incidents fact-checked and accepted by the municipality. The separate Verified hazards menu was removed to avoid repeating these views. Other members cannot browse your pending, rejected or unreviewed submissions.',
-    'Open My reports to follow all your undeleted submissions: Submitted, Under verification, Verified, Assigned, Responding, Resolved, Closed and Rejected. Use All statuses to see everything, or filter by a status. Only you and authorized municipal administrators can see original evidence, exact locations and private response notes.',
+    'Open My reports to follow all your undeleted submissions: Submitted, Under verification, Verified, Assigned, Responding, Resolved, Closed and Rejected. Use All statuses to see everything, or filter by a status. The municipality and authorized incident staff can access the details they need to check or respond to your report.',
     'Verified news contains posts an administrator explicitly published after accepting the incident. Read the reviewed update, submitter credit and Incident details. A name may be withheld for safety. Share the public post using Share, Facebook, X, WhatsApp or Copy link.',
   ], keywords: 'private pending other users members visibility verified accepted reports newsfeed share' },
   { id: 'hazard-collection', audience: 'all', title: 'Build your hazard achievement collection', summary: 'Creative milestones in ten hazard categories.', steps: [
@@ -111,7 +111,7 @@ export const manualSections: ManualSection[] = [
     'Only your own unverified report can be deleted from the interface. Deletion removes its listing; retention and records handling remain the municipality’s responsibility.',
   ], keywords: 'status timeline history notifications inbox resolution resolved closed deleted tracking' },
   { id: 'privacy', audience: 'all', title: 'Understand what stays private', summary: 'Original evidence and exact incident details are protected.', steps: [
-    'Original report titles and descriptions, precise landmarks and coordinates, injury observations, private account/contact information, incident photos and resolution photos are private to the reporter and authorized municipal administrators. Use Community news sharing in My reports to choose whether news can show your display name or reviewed incident photos.',
+    'Original incident details are visible to the reporter, Municipal Admin, authorized officials in the selected barangay and the assigned responder. Account contact details, original phone GPS and private response notes stay with the reporter and Municipal Admin. Use Community news sharing in My reports to choose whether news can show your display name or reviewed incident photos.',
     'Community maps show only fact-checked, accepted incidents in approximate areas. Public news requires a separate published title and summary reviewed by an administrator. Verifying a report does not automatically publish its original description or images.',
     'Comments on public news show the commenter’s account name and text. Do not post victim names, injury details, contact information or other private records in comments.',
     'There is no automatic face blurring or automatic removal of personal information. Avoid collecting unnecessary identifying details, even in private evidence.',
@@ -119,10 +119,21 @@ export const manualSections: ManualSection[] = [
   { id: 'review', audience: 'admin', title: 'Review, verify and coordinate a response', summary: 'Inspect private evidence, priority, location and team assignment.', steps: [
     'Open Review reports and choose a record. Inspect the incident category, time if supplied, private observations, photos, barangay and landmark.',
     'Compare the original GPS, selected pin, accuracy and distance. A large difference is a review prompt, not proof that a report is false. Set independent verified coordinates without replacing original evidence.',
+    'Read the barangay field findings before making a final decision. If the report is urgent, document why a municipal decision is needed before the field check. Verify against independent information and review the photos yourself.',
     'Use the arrows in Private image authenticity review to inspect each required image. Then use Fact-check incident to record the verification method, internal notes and confirmation that the incident actually happened. Confirm its location and select Verify and accept incident. Verified reports open in a public preview. Choose Edit report to record later status changes or rejection.',
-    'Select the responsible department and enter an assigned responder or team before moving to Assigned. Move to Responding as the documented response progresses, then Resolved and Closed.',
+    'After verifying, choose Assign responder and select a staff account. The responder receives the assignment and can mark it Responding and Resolved. Close the incident after reviewing the resolution.',
     'Record action taken and coordination with other offices in response notes. Notes are private to the reporter and administrators. Closed and rejected records cannot be reopened in the current workflow.',
   ], note: 'Emergency calls and field response must not wait for documentary verification. Assignment in the app does not automatically contact an outside agency.', keywords: 'verification admin priority department police rhu rescue assignment responder severity' },
+  { id: 'field-check', audience: 'barangay_official', title: 'Record a barangay field check', summary: 'Check incidents in your assigned barangay.', steps: [
+    'Open Barangay reports or select a report from the notification bell.',
+    'Use directions and visit the location when safe. Choose Confirmed, Not found or Inconclusive, describe what you observed and confirm the visit.',
+    'Select Send field check. Municipal Admin receives the findings and makes the final decision.',
+  ], keywords: 'barangay field visit verification findings' },
+  { id: 'response-assignment', audience: 'responder', title: 'Respond to an assigned incident', summary: 'Open the verified incident, get directions and record progress.', steps: [
+    'Open Assigned incidents or select the notice in your inbox.',
+    'Use directions to reach the verified location. Enter a response note and select Mark as responding.',
+    'Record what was done and select Mark as resolved. Add private resolution photos when needed. Municipal Admin reviews the resolution before closing the report.',
+  ], keywords: 'emergency responder assignment directions resolve' },
   { id: 'suspicious-reports', audience: 'admin', title: 'Review a suspicious report', summary: 'Reduce false reports through evidence and documented review.', steps: [
     'Keep a new report Under verification while checking the description, category, photos, time and location evidence. A photo or GPS reading alone cannot prove authenticity.',
     'Check nearby reports and response records. Repeated photos or large GPS differences are prompts to review, not automatic proof of fraud. Manual pins can be legitimate.',

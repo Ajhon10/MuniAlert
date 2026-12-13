@@ -30,13 +30,12 @@ Develop and evaluate a mobile-friendly system through which citizens submit phot
 
 | Actor | Responsibilities |
 | --- | --- |
-| Guest | Browse accepted hazards/published news and accepted-only community statistics; sign in to report |
-| Citizen | Submit reports, confirm another active hazard, track own private history, read notifications |
-| Municipal administrator | Verify evidence/location, set priority, select department/team, post response notes, resolve and close reports |
-| Student maintainer | Maintain code, tests, documentation, deployment configuration, backups and supported dependencies |
-| Municipal operator/adviser | Approve operational workflow, public information policy, acceptance criteria and study procedures |
+| Citizen | Submit incident reports, follow private progress and confirm another active hazard |
+| Barangay Official | Receive reports for the assigned barangay, visit the site and submit on-site findings |
+| Municipal Admin (MDRRMO Operations) | Receive all submissions, make final verification or rejection decisions, assign verified incidents and administer MuniAlert |
+| Emergency Responder | Receive individual verified assignments, get directions and record response and resolution |
 
-Responder assignment is a team/name field in this version. A separately authenticated responder app and dispatch roster are not implemented.
+Guests can browse accepted public hazards and published news. Maintainers and municipal advisers are project stakeholders outside the four application roles.
 
 ## Functional requirements
 
@@ -57,9 +56,9 @@ Responder assignment is a team/name field in this version. A separately authenti
 | FR-13 | Notifications | Status updates create a private inbox entry; configured FCM job delivers push |
 | FR-14 | Android integration | Capacitor project contains camera, geolocation and push integrations |
 | FR-15 | Documentation and release verification | Phase tracker and capstone attachments maintained; all required checks pass before any GitHub push |
-| FR-16 | Private evidence and reviewed publication | Raw descriptions, exact locations, observations and photos are owner/admin only; public news requires a separate admin-reviewed title/summary |
+| FR-16 | Private evidence and reviewed publication | Raw report details go to the owner and authorized staff with jurisdiction or an assignment. Public news requires separate administrator review. |
 | FR-17 | Incident observations | Optional incident time and affected-person estimate; explicit yes/no/unknown injury observation; no victim identity fields |
-| FR-18 | Resolution evidence | Administrators may add up to three private resolution photos, separately typed from the three incident photos |
+| FR-18 | Resolution evidence | Municipal Admin and the assigned responder may add up to three private resolution photos, separately typed from the three incident photos |
 | FR-19 | Period consolidation | Admin can filter up to 366 days and export weekly/monthly report counts with PHT dates and unknown-time fallback disclosed |
 | FR-20 | Consistent application identity | MuniAlert is displayed in the web interface and Android label; the full user-approved capstone title appears in the guide and current documents |
 | FR-21 | Feature guidance and user manual | Guests, citizens and admins can browse role-specific instructions, search topics and run a six-step highlighted tour |
@@ -124,7 +123,11 @@ Administrators compare counts by hazard type on Dashboard and Incident summary u
 
 ## FR-32 ? Verified reporter onboarding and policy consent
 
-Both roles accept the current policies (2026-11-24-r3). Community members verify their email in MuniAlert before reporting or confirming hazards. Administrators enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. Encrypted ID images require separate consent, a public operator privacy contact and bounded private handling/deletion. BASISTA MUNICIPAL HALL is the proposed operator. Live host mail, retention approval and municipal/device acceptance remain separate.
+All four roles accept the current policies (2026-12-08-r4). Citizens verify email before reporting or confirming hazards. Staff enroll in authenticator MFA and can verify email to enable email recovery. One Philippine government ID is optional. Approval earns a blue verified identity badge on the profile; absent, pending, rejected, expired, withdrawn or name-changed ID status does not block reporting or administration. Identity review is independent of incident factual review. Self-approval remains prohibited; another authorized administrator reviews optional admin IDs, or an independently attested operator can perform that optional review. The badge disappears after withdrawal, changes to the applicant name or unmet role-specific account requirements. Encrypted ID images require separate consent, a public operator privacy contact and bounded private handling/deletion. BASISTA MUNICIPAL HALL is the proposed operator. Live host mail, retention approval and municipal/device acceptance remain separate.
 ## FR-33 — Administrator lifecycle
 
 Provide a deployable initial administrator seeder with private credentials and idempotent behavior; allow an authenticated administrator with recent MFA-backed verification to create other admins, authorize bounded MFA setup and delete other admins without self-deletion or loss of the last active administrator. Revoke removed credentials and retain municipal history and a removal audit.
+
+## FR-34 — Four-role incident handoff
+
+A barangay field check informs final municipal review. Urgent decisions without findings require an internal reason. Verified assignments reach only the selected responder.

@@ -4,7 +4,7 @@
 
 MuniAlert supplements municipal reporting and organizes incident evidence/history for the proposed Basista context. The development baseline includes documented owner requirements and an interview review whose respondent did not identify a major breakdown in telephone reporting. The rationale therefore emphasizes organization, traceability and controlled access.
 
-The implementation uses separate Vue/TypeScript and Laravel applications, an Android-capable client and MySQL. It preserves original/selected/verified locations and provides private evidence, municipal workflow, reviewed news, notifications and statistics. Email and current policies apply to both roles; administrator MFA remains required. Optional one-ID review earns a blue profile badge and requires independent approval.
+The implementation uses separate Vue/TypeScript and Laravel applications, an Android-capable client and MySQL. It preserves original/selected/verified locations and provides private evidence, municipal workflow, reviewed news, notifications and statistics. All four roles accept current policies. Citizen reporting requires verified email and incident staff use authenticator MFA. Optional one-ID review earns a blue profile badge and requires independent approval.
 
 ## 5.2 Evidence-supported conclusions
 
@@ -12,7 +12,7 @@ First, the project implements a reporting workflow that preserves separate locat
 
 Second, explicit server contracts and reviewed publication separate public information from private evidence. Tests support the boundaries they exercise. Hosting acceptance and continuing security review remain necessary.
 
-Third, voluntary ID review can offer the same profile trust signal to both roles without blocking residents who decline it. Email/policy requirements and administrator MFA protect access independently. Independent review and no self-approval preserve a meaningful badge boundary without certifying every document or event.
+Third, voluntary ID review offers an optional identity badge across the four roles. Email/policy requirements and administrator MFA protect access independently. Independent review and no self-approval preserve a meaningful badge boundary without certifying every document or event.
 
 Fourth, the project has a defined single-origin Hostinger release process. Actual readiness depends on domain, plan capabilities, configuration, privacy decisions and operational checks. A local build and configured mail password do not establish a working hosted service.
 

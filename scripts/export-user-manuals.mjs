@@ -21,7 +21,8 @@ const browser = await chromium.launch();
 try {
   mkdirSync(resolve(root, '.cache/manuals'), { recursive: true });
   for (const audience of ['citizen', 'admin']) {
-    const sections = exports.manualSections.filter(section => ['all', audience].includes(section.audience));
+    const audiences = audience === 'admin' ? ['all', 'admin', 'barangay_official', 'responder'] : ['all', 'citizen'];
+    const sections = exports.manualSections.filter(section => audiences.includes(section.audience));
     const role = audience === 'admin' ? 'Administrator' : 'Citizen';
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(identity.name)} — ${role} manual</title><style>@page{size:A4;margin:22mm}body{font:11pt/1.6 Arial,sans-serif;color:#173c31}h1{font-size:24pt}h2{font-size:15pt;break-after:avoid}section{margin-top:24pt}li{margin-bottom:8pt}p{margin:8pt 0}.note{padding:12pt;border-left:3pt solid #347860;background:#f1f6f3}footer{font-size:9pt;color:#4f625b}a{color:inherit}</style></head><body><header><h1>${escape(identity.name)}</h1><h2>${role} user manual</h2><p>${escape(identity.capstoneTitle)}</p><p>Local prototype instructions. An online report does not guarantee emergency dispatch. Use approved local emergency contacts for immediate danger.</p></header>${sections.map(section => `<section><h2>${escape(section.title)}</h2><p>${escape(section.summary)}</p><ol>${section.steps.map(step => `<li>${escape(step)}</li>`).join('')}</ol>${section.note ? `<p class="note">${escape(section.note)}</p>` : ''}</section>`).join('')}<footer>Generated from the same bundled instructions used in the application. Hosting, physical-device and municipal acceptance remain separate.</footer></body></html>`;
     const input = resolve(root, `.cache/manuals/${audience}.html`);

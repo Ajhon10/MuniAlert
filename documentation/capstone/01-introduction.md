@@ -40,7 +40,7 @@ To develop and technically verify a municipal emergency and public hazard report
 
 1. Provide accessible forms for report category, description, barangay, landmark, photographs and confirmed location.
 2. Preserve original GPS and accuracy, user-selected coordinates and administrator-verified coordinates independently.
-3. Implement own-report tracking, municipal review, history, office assignment, response updates and reviewed public news.
+3. Implement citizen tracking, barangay field review, final municipal decisions, verified responder assignments, incident history and reviewed public news.
 4. Require SMTP email verification and current policy acceptance for reporting and administration; offer optional one-ID review for a blue verified profile badge, retain administrator MFA and prohibit self-approval.
 5. Protect evidence and IDs through server-side permissions, private storage, ID-image encryption and documented deletion/expiry.
 6. Provide bounded period/category statistics and municipal exports with an explicit submission/incident date basis.

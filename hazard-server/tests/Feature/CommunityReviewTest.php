@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\HazardReport;
 use App\Models\User;
+use App\Services\AccountOnboarding;
 use App\Services\PhotoStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -27,7 +28,7 @@ class CommunityReviewTest extends TestCase
             'user_id' => $owner->id, 'reference_number' => 'HZ-REVIEW-'.uniqid(), 'category_id' => $category, 'department_id' => 'mdrrmo',
             'title' => 'PRIVATE_RAW_TITLE', 'description' => 'PRIVATE_RAW_DETAILS', 'address' => 'PRIVATE_EXACT_ADDRESS', 'barangay' => 'Anambongan',
             'selected_latitude' => 15.864, 'selected_longitude' => 120.399, 'gps_latitude' => 15.8641, 'gps_longitude' => 120.3999, 'location_source' => 'gps_adjusted',
-            'status' => $status, 'fact_checked_at' => $accepted ? now() : null, 'verified_at' => $accepted ? now() : null,
+            'status' => $status, 'assistance_needed' => true, 'fact_checked_at' => $accepted ? now() : null, 'verified_at' => $accepted ? now() : null,
             'public_title' => $published ? 'Approved community update' : null, 'public_summary' => $published ? 'The municipality has confirmed this hazard. Please follow the approved advice.' : null,
             'published_at' => $published ? now() : null,
         ]);
@@ -35,7 +36,7 @@ class CommunityReviewTest extends TestCase
 
     private function verification(): array
     {
-        return ['confirmed_happened' => true, 'method' => 'responder_confirmation', 'verification_note' => 'PRIVATE_FACT_NOTE: confirmed independently with the municipal response team.', 'verified_latitude' => 15.865, 'verified_longitude' => 120.4];
+        return ['confirmed_happened' => true, 'method' => 'responder_confirmation', 'urgent_review_reason' => 'The urgent synthetic incident independently requires immediate review.', 'verification_note' => 'PRIVATE_FACT_NOTE: confirmed independently with the municipal response team.', 'verified_latitude' => 15.865, 'verified_longitude' => 120.4];
     }
 
     private function postData(): array
@@ -50,9 +51,11 @@ class CommunityReviewTest extends TestCase
         $url = '/api/reports/'.$report->id;
         $this->getJson($url.'/progress')->assertNotFound();
         $this->authenticateUser(User::factory()->verifiedReporter()->create(['role' => 'admin']));
+        $responder = User::factory()->create(['role' => 'responder', 'mfa_secret' => 'JBSWY3DPEHPK3PXP', 'mfa_confirmed_at' => now()]);
+        app(AccountOnboarding::class)->accept($responder);
         $update = [
             'status' => 'under_verification', 'severity' => 'moderate', 'department_id' => 'fire',
-            'note' => 'PRIVATE responder coordination note', 'assigned_responder' => 'PRIVATE TEAM',
+            'note' => 'PRIVATE responder coordination note', 'assigned_responder_id' => $responder->id,
             'public_progress_note' => 'A crew is checking the access road.',
         ];
         $this->patchJson($url, $update)->assertUnprocessable()->assertJsonValidationErrors('public_progress_note');

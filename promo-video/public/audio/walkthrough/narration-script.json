@@ -1,0 +1,9 @@
+{
+  "01-intro": "Meet Muni Alert. Report a hazard in Basista and follow what happens next.",
+  "02-citizen": "Open Report a hazard. Add safe photos and a brief description. Choose the barangay, confirm the incident pin, and submit the report.",
+  "03-barangay": "Barangay officials open Barangay reports. Visit the site when it is safe. Record what you found, then send the field check.",
+  "04-municipal": "In Review reports, Municipal Admin checks the findings and evidence. Verify the incident, then assign a responder. Urgent decisions can come sooner with a recorded reason.",
+  "05-response": "Open Assigned incidents and get directions. Mark as responding when you begin. Record what you did and mark the incident resolved.",
+  "06-track": "Open My reports or tap the bell to check updates. Your reference number helps you find the right report.",
+  "07-closing": "Open the user guide to learn more. In immediate danger, call emergency services first."
+}

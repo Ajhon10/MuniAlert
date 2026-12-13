@@ -11,17 +11,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 class RecordWorkspaceActivity
 {
-    private const ADMIN_READS = [
-        'GET admin/accounts' => 'Viewed administrator accounts',
-        'GET admin/identities' => 'Viewed identity review queue',
-        'GET admin/departments' => 'Viewed response office settings',
-        'GET admin/reports' => 'Viewed private report queue',
-        'GET admin/analytics' => 'Viewed incident analytics',
-        'GET admin/activity-logs' => 'Viewed workspace activity logs',
-    ];
-
-    private const REPORT_DETAIL = 'GET reports/{report}';
-
     private const ACTIONS = [
         'POST auth/logout' => 'Signed out',
         'POST account/policies' => 'Accepted account policies',
@@ -55,7 +44,9 @@ class RecordWorkspaceActivity
         'DELETE admin/reports/{report}/post' => 'Deleted news post',
         'POST reports' => 'Submitted hazard report',
         'POST reports/nearby' => 'Checked for nearby reports',
-        self::REPORT_DETAIL => 'Viewed private hazard report',
+        'POST operations/reports/{report}/field-check' => 'Recorded barangay field check',
+        'POST operations/reports/{report}/response' => 'Recorded responder progress',
+        'GET reports/{report}' => 'Viewed private hazard report',
         'PATCH reports/{report}' => 'Updated municipal response',
         'PATCH reports/{report}/map-photo-permission' => 'Updated map photo permission',
         'PATCH reports/{report}/post-preferences' => 'Updated news sharing preferences',
@@ -71,6 +62,20 @@ class RecordWorkspaceActivity
         'POST devices' => 'Registered notification device',
         'DELETE devices' => 'Removed notification device',
     ];
+
+    private const ADMIN_READS = [
+        'GET admin/activity-logs' => 'Viewed workspace activity logs',
+        'GET admin/accounts' => 'Viewed administrator accounts',
+        'GET admin/identities' => 'Viewed identity review queue',
+        'GET admin/reports' => 'Viewed private report queue',
+        'GET admin/analytics' => 'Viewed incident analytics',
+        'GET admin/analytics/export/{format}' => 'Exported incident summary',
+        'GET reports/{report}' => 'Viewed private hazard report',
+        'GET admin/responders' => 'Viewed responder directory',
+        'GET operations/reports' => 'Viewed scoped incident queue',
+    ];
+
+    private const REPORT_DETAIL = 'GET reports/{report}';
 
     public function __construct(private readonly ActivityLog $activity) {}
 

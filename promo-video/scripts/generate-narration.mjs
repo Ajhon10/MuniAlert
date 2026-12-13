@@ -9,9 +9,10 @@ const workspace = resolve(root, '..');
 const model = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 const voice = 'af_heart';
 const narrationStart = 0.6;
-const lines = JSON.parse(await readFile(resolve(root, 'scripts/narration.json'), 'utf8'));
+const walkthrough = process.argv.includes('--walkthrough');
+const lines = JSON.parse(await readFile(resolve(root, walkthrough ? 'scripts/walkthrough-narration.json' : 'scripts/narration.json'), 'utf8'));
 const staging = resolve(workspace, '.cache/kokoro-narration');
-const output = resolve(root, 'public/audio');
+const output = resolve(root, walkthrough ? 'public/audio/walkthrough' : 'public/audio');
 env.cacheDir = resolve(workspace, '.cache/kokoro-tts');
 if (process.argv.includes('--offline')) env.allowRemoteModels = false;
 await mkdir(staging, {recursive:true});
@@ -50,7 +51,7 @@ const voiceSha256 = createHash('sha256').update(await readFile(resolve(root, 'no
 await writeFile(resolve(output, 'narration-manifest.json'), JSON.stringify({generatedAt:new Date().toISOString(),engine:'kokoro-js@1.2.1',voice,voiceSha256,model,modelSha256,dtype:'q8',device:'cpu',reference:'Same generic preset and model as KIKOS Order Planner; new MuniAlert speech, no personal voice cloning.',clips}, null, 2)+'\n');
 await writeFile(resolve(output, 'narration-script.json'), JSON.stringify(Object.fromEntries(lines.map(line=>[line.id,line.text])),null,2)+'\n');
 await mkdir(resolve(root, 'out'), {recursive:true});
-await writeFile(resolve(root, 'out/audio-timing.json'), JSON.stringify(clips.map(({file,seconds,scene_seconds,starts_at_scene_second,voice,speed})=>({file,seconds,scene_seconds,starts_at_scene_second,voice,speed})),null,2)+'\n');
+await writeFile(resolve(root, walkthrough ? 'out/walkthrough-audio-timing.json' : 'out/audio-timing.json'), JSON.stringify(clips.map(({file,seconds,scene_seconds,starts_at_scene_second,voice,speed})=>({file,seconds,scene_seconds,starts_at_scene_second,voice,speed})),null,2)+'\n');
 console.log('Replaced all seven narration clips with the requested af_heart voice.');
 }
 generateNarration().catch(error => { console.error(error.message); process.exitCode = 1; });

@@ -21,19 +21,19 @@ test('administrator creates an account on a restored device and verifies identit
     await page.goto('/');
     await expect(page.locator('.header-account')).toContainText('Municipal administrator');
     await accountOption(page, 'Settings');
-    const panel = page.getByRole('region', { name: 'Administrator accounts', exact: true });
+    const panel = page.getByRole('region', { name: 'Staff accounts', exact: true });
     await expect(panel).toHaveCount(0);
     await navigateWorkspace(page, 'Users');
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible();
     await expect(panel).toContainText('Current account');
     await page.reload();
     await expect(panel).toContainText('Current account');
-    const createButton = panel.getByRole('button', { name: 'Create administrator', exact: true });
-    const creation = page.getByRole('dialog', { name: 'Create administrator', exact: true });
-    const nameInput = creation.getByLabel('Administrator name', { exact: true });
-    const emailInput = creation.getByLabel('Administrator email', { exact: true });
+    const createButton = panel.getByRole('button', { name: 'Create staff account', exact: true });
+    const creation = page.getByRole('dialog', { name: 'Create staff account', exact: true });
+    const nameInput = creation.getByLabel('Full name', { exact: true });
+    const emailInput = creation.getByLabel('Email address', { exact: true });
     const passwordInput = creation.getByLabel('Initial password', { exact: true });
-    const submit = creation.getByRole('button', { name: 'Create administrator', exact: true });
+    const submit = creation.getByRole('button', { name: 'Create staff account', exact: true });
     await expect(creation).toHaveCount(0);
     await createButton.click();
     await expect(nameInput).toBeFocused();
@@ -80,7 +80,7 @@ test('administrator creates an account on a restored device and verifies identit
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await panel.screenshot({ path: 'test-results/admin-accounts-phone.png' });
     await row.getByRole('button', { name: `Delete ${name}`, exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Delete administrator?', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Delete staff account?', exact: true });
     await expect(dialog).toContainText('Municipal action history will be retained.');
     const deletionStatuses: number[] = [];
     page.on('response', response => {
@@ -88,7 +88,7 @@ test('administrator creates an account on a restored device and verifies identit
         deletionStatuses.push(response.status());
       }
     });
-    await dialog.getByRole('button', { name: 'Delete administrator', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Delete account', exact: true }).click();
     await expect(proof).toBeVisible();
     expect(deletionStatuses).toEqual([428]);
     await proof.getByLabel('Current password', { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD!);
@@ -115,6 +115,6 @@ test('signed-out visitors cannot open the administrator Users page', async ({ pa
   await page.goto('/?view=users');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.locator('.sidebar nav').getByRole('button', { name: 'Users', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Administrator accounts', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Staff accounts', exact: true })).toHaveCount(0);
   expect(accountRequests).toEqual([]);
 });

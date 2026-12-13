@@ -17,7 +17,7 @@ class ActivityLogController extends Controller
     {
         abort_unless($request->user()->role === 'admin', 403);
         $filters = $request->validate([
-            'role' => 'sometimes|in:admin,citizen',
+            'role' => 'sometimes|in:admin,citizen,barangay_official,responder',
             'action' => 'sometimes|string|max:120',
             'outcome' => ['sometimes', Rule::in(ActivityLog::OUTCOMES)],
             'day' => 'sometimes|date_format:Y-m-d',
