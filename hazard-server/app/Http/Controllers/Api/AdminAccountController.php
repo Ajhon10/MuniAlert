@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\AccountOnboarding;
+use App\Services\PushDevices;
 use App\Services\SecurityEvents;
 use App\Services\SecuritySessions;
 use App\Support\PasswordInput;
@@ -96,7 +97,8 @@ class AdminAccountController extends Controller
             abort_if($user->role === 'admin' && $user->is_active && $staff->where('role', 'admin')->where('is_active', true)->count() < 2, 409, 'The last active administrator cannot be deleted.');
             app(AccountOnboarding::class)->invalidateIdentity($user);
             app(SecuritySessions::class)->invalidate($user);
-            DB::table('device_tokens')->where('user_id', $user->id)->delete();
+            $devices = app(PushDevices::class);
+            $devices->revoke($devices->active()->where('user_id', $user->id));
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->forceFill(['is_active' => false, 'mfa_enrollment_until' => null, 'mfa_initial_setup_pending' => false])->save();
             app(SecurityEvents::class)->record('administrator_deleted', $user, $request);

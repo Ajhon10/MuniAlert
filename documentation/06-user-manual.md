@@ -73,8 +73,8 @@ Your original description, exact incident location, observations, photos, accoun
 
 ## Citizen: follow the response
 
-- Open **My reports**, then select a report to see status notes and timestamps.
-- Open any verified report from the dashboard or map to see **Resolution progress**, milestone dates and updates the municipality shared with the community.
+- Open **My reports** and choose **Track report** to see the latest status, assigned team when available, and municipal response. Open reports update automatically while the app is visible, including before verification. Immediate-assistance reports check for changes about every five seconds.
+- Open any verified report from the dashboard or map to see **Resolution progress**, milestone dates and updates the municipality shared with the community. The progress view checks for updates automatically.
 - Hover over a map pin or focus it with the keyboard to see its status and any available photo preview. On a touch screen, tap the pin to open the report.
 - To let the municipality share a reviewed thumbnail, use the photo option on submission or **Allow a community map photo** in **My reports**. You can withdraw permission from the same report.
 - Open the **bell** or mobile **Updates** for your notification dialog. Select an item to open its report in **My reports** and mark only that item read. Notifications has no sidebar page. **Mark all read** changes only your inbox.
@@ -147,7 +147,7 @@ In **A few details**, enter incident time only if known, choose whether injuries
 
 Administrators can use **Add resolution photos** on assigned/responding/resolved reports. Select up to three photos, wait for compression and choose **Upload resolution photos**. These remain separate from the three incident photos. The reporter sees both labeled evidence groups in their private report; public news contains no raw evidence. Add action taken in the private response update. Do not make unsafe photography a prerequisite for field response.
 
-In **Review reports**, use **Create post** beside **View report** after verification. Write the public title and summary in the news composer. If the reporter allowed photo sharing, select reviewed incident photos to display below the text. Review the preview and confirm privacy before choosing **Publish news post**. Return through **Edit post** to edit or unpublish the post. Keep contact details, victim identities, injury details and precise addresses out of the narrative.
+In the administrator **Dashboard** or **Review reports**, use **Create post** beside **View report** after verification. Write the public title and summary in the news composer. If the reporter allowed photo sharing, select reviewed incident photos to display below the text. Review the preview and confirm privacy before choosing **Publish news post**. Return through **Edit post** to revise it or choose **Delete post**. Deletion hides the post and its share link while keeping the verified report and its progress available. Keep contact details, victim identities, injury details and precise addresses out of the narrative.
 
 Use **Incident summary** in the admin navigation (on a phone, **More → Incident summary**). Set dates/category and weekly or monthly grouping, then update the summary. **Export summary** covers the complete filtered period; **Export page** remains limited to the displayed report page. Dates use Philippine time. Records without a supplied incident time use their submission time and are counted explicitly as a fallback. Counts describe reports, including unverified reports, not confirmed casualties or unique incidents.
 
@@ -182,7 +182,7 @@ If municipal email delivery is enabled, verify your local email from **Settings 
 
 ## Dashboard background, reading and saved login
 
-Dashboard replaces the Overview/Operations navigation label. Administrators open Dynamic settings → Dashboard background to preview an approved JPG/PNG/WebP up to 1 MB and 1920 pixels per side, then confirm publication. Everyone sees the background on the dashboard; use an approved image without personal information or incident evidence. Discard preview cancels the draft; Remove background restores the default. High contrast hides decoration on that device.
+Dashboard replaces the Overview/Operations navigation label. Administrators open Dynamic settings → Dashboard background to preview an approved JPG/PNG/WebP up to 1 MB and 1920 pixels per side, then confirm publication. Everyone sees the background on the dashboard; use an approved image without personal information or incident evidence. Discard preview cancels the draft; Remove background restores the default and archives the previous image privately. High contrast hides decoration on that device.
 
 Reading & accessibility now uses a text-size icon and aligned label above the sidebar community card. Page entry fades/headings and count animations run unless system/app Reduce motion is enabled. Closing/reopening retains signed-in access on the device while cookies/app storage remain. Explicit Sign out revokes that device; password resets, suspension and other security changes can also revoke access. Restored administrators still verify identity for sensitive changes. The in-app guide and both printable manuals contain these instructions.
 
@@ -223,7 +223,11 @@ All four roles accept the current policies (2026-12-08-r4). Citizens verify emai
 
 In **Report a hazard** or **My reports → Community news sharing**, community members choose whether to share a display name and whether reviewed incident photos can appear in news. Both choices start off. Turning either choice off removes the name or photos from the app’s published copy.
 
-Administrators open **Activity logs** from the workspace navigation. On phones, open **More** first. Filter by role, action, or Philippine date. The list includes successful account and report actions, deliberate private evidence views, and analytics exports recorded since activity logging was added.
+Administrators open **Activity logs** from the workspace navigation. On phones, open **More** first. Filter by role, action, outcome, or Philippine date. The list includes completed account and report actions, access to private records, and analytics exports. Denied or rate-limited administrator actions appear in the Outcome column. Repeated sensitive list views and repeated blocked actions are recorded at most once per minute per administrator for the same action and outcome.
+
+## Deleted workspace items
+
+Deleting an achievement hides it from the catalog and member profiles. Deleting a news comment removes it from the conversation and its count. Removing a reaction updates the displayed totals. These actions keep their database records. Saving a hotline removal keeps the previous list in municipal history.
 
 ## Incident operations by role
 

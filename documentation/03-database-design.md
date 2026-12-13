@@ -166,7 +166,7 @@ Local email verification enables account recovery only when delivery is configur
 
 ## Explicit factual review and news publication
 
-Migration `2026_11_10_000006_add_reviewed_news_attribution.php` adds nullable `public_reporter_name` (display-name snapshot) and `public_occurred_at` (incident-time snapshot). It never backfills names or times on existing posts. Explicit admin publication takes these values from the private report/account; the optional name can be withheld. Account-name/private incident-time edits do not silently change published snapshots. Unpublish/reject clears both snapshots.
+Migration `2026_11_10_000006_add_reviewed_news_attribution.php` adds nullable `public_reporter_name` (display-name snapshot) and `public_occurred_at` (incident-time snapshot). It never backfills names or times on existing posts. Explicit admin publication takes these values from the private report/account; the optional name can be withheld. Account-name/private incident-time edits do not silently change published snapshots. Delete post preserves both snapshots in storage. Rejection clears active publication details and retains posts already soft-deleted.
 
 Migration 2026_11_10_000005 adds nullable indexed `fact_checked_at` and `published_at`, nullable `fact_checked_by`/`published_by` user foreign keys (null on delete), `fact_check_method` and private `fact_check_note`. Existing public title/summary columns remain. Legacy states/text are retained privately without fabricating fact checks or publication times. Actual acceptance/publication is an explicit admin action.
 
@@ -202,7 +202,15 @@ The additive 2026_11_24_000003 migration adds nullable users.deleted_at and admi
 
 The additive December 3 migration stores `show_reporter_name` and `news_photos_allowed` on `hazard_reports`, defaulting both to false, and a nullable list of approved `news_photo_ids`. Report locks serialize publication, reviewer removal, and permission changes. Existing name snapshots are withheld until the report owner grants permission.
 
-The `activity_logs` table stores the actor ID and role, a defined action label, an optional report reference, and a UTC event timestamp. A nullable foreign key preserves the activity row if its user record is removed. The workspace resolves visible actor names separately and uses indexed role, action, and date filters. Recording starts when the migration and updated application are in use.
+The `activity_logs` table stores the actor ID and role, a defined action label, an optional report reference, and a UTC event timestamp. Migration `2026_12_04_000003_add_workspace_activity_outcome.php` adds the indexed `outcome` field and marks existing events as `completed`. A nullable foreign key preserves the activity row if its user record is removed. The workspace resolves visible actor names separately and uses indexed role, action, and date filters. Recording starts when the migration and updated application are in use.
+
+Migration `2026_12_04_000001_add_news_post_deleted_flag.php` adds `hazard_reports.news_post_deleted` as a boolean stored as 0 or 1. Existing reports default to 0. Delete post changes it to 1 and preserves the post text, publication metadata and selected photos. Published queries require 0. A later explicit publication resets the flag and writes the newly reviewed content to the same report row.
+
+## Workspace record retention
+
+Migration 2026_12_04_000002 adds is_deleted flags to badges, news comments, news reactions, and push registrations. Active records use 0. Deleted records use 1. The generated active_threshold gives active badges unique thresholds and allows archived badge definitions to retain their original thresholds. The existing report and user deleted_at columns and news_post_deleted flag retain those records.
+
+Municipal setting archives preserve retired dashboard background metadata and prior nonempty hotline lists. Background files stay on the private branding disk and only the current setting grants public access. Revoked push registrations retain the user, platform and timestamps. Their delivery token and hash are cleared. These records and archives require the updated readers. Once archives exist, the migration refuses a downgrade that would make deleted rows active or discard archived settings.
 
 ## Incident operations schema
 

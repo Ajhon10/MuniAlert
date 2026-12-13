@@ -7,11 +7,13 @@ import DataTable from './DataTable.vue';
 import FormInput from './FormInput.vue';
 import FormSelect from './FormSelect.vue';
 
-type Entry = { id: number; action: string; actor_name: string | null; actor_role: UserRole; report_reference: string | null; created_at: string };
+const outcomeLabels = { completed: 'Completed', denied: 'Denied', throttled: 'Rate limited' } as const;
+type Entry = { id: number; action: string; outcome: keyof typeof outcomeLabels; actor_name: string | null; actor_role: UserRole; report_reference: string | null; created_at: string };
 type ActivityPage = { data: Entry[]; actions: string[]; meta: { current_page: number; last_page: number; total: number } };
 
 const role = ref('');
 const action = ref('');
+const outcome = ref('');
 const day = ref('');
 const page = ref(1);
 const refresh = ref(0);
@@ -31,6 +33,7 @@ watch([page, refresh], async (_, __, onCleanup) => {
   const params = new URLSearchParams({ page: String(page.value) });
   if (role.value) params.set('role', role.value);
   if (action.value) params.set('action', action.value);
+  if (outcome.value) params.set('outcome', outcome.value);
   if (day.value) params.set('day', day.value);
   loading.value = true;
   error.value = '';
@@ -58,16 +61,22 @@ watch([page, refresh], async (_, __, onCleanup) => {
           <option v-for="option in entries?.actions" :key="option">{{ option }}</option>
         </FormSelect>
       </label>
+      <label>Outcome
+        <FormSelect v-model="outcome" @change="filter">
+          <option value="">All outcomes</option><option value="completed">Completed</option><option value="denied">Denied</option><option value="throttled">Rate limited</option>
+        </FormSelect>
+      </label>
       <label>Date (PHT)<FormInput v-model="day" type="date" @change="filter" /></label>
       <button type="button" class="button secondary" :disabled="loading" @click="refresh++"><RefreshCw :size="17" aria-hidden="true" />Refresh</button>
     </div>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else-if="loading" role="status">Loading activity…</p>
     <p v-else-if="!entries?.data.length" class="empty-state"><History :size="21" aria-hidden="true" /> No activity matches these filters.</p>
-    <DataTable v-else :rows="entries.data" :columns="[{ label: 'Action' }, { label: 'Actor' }, { label: 'Date and time' }]">
+    <DataTable v-else :rows="entries.data" :columns="[{ label: 'Action' }, { label: 'Actor' }, { label: 'Outcome' }, { label: 'Date and time' }]">
       <template #row="{ row: entry }">
         <td><strong>{{ entry.action }}</strong><small v-if="entry.report_reference">{{ entry.report_reference }}</small></td>
         <td>{{ entry.actor_name || 'Unavailable account' }}<small>{{ roleLabels[entry.actor_role] }}</small></td>
+        <td>{{ outcomeLabels[entry.outcome] }}</td>
         <td><time :datetime="entry.created_at">{{ date.format(new Date(entry.created_at)) }} PHT</time></td>
       </template>
     </DataTable>
@@ -84,7 +93,7 @@ watch([page, refresh], async (_, __, onCleanup) => {
 
 <style scoped>
 .activity-panel { background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
-.activity-filters { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(170px, 1.5fr) minmax(130px, 1fr) auto; align-items: end; gap: 12px; padding: 16px; }
+.activity-filters { display: grid; grid-template-columns: minmax(135px, 1fr) minmax(170px, 1.5fr) minmax(130px, 1fr) minmax(130px, 1fr) auto; align-items: end; gap: 12px; padding: 16px; }
 .activity-filters label { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
 .activity-panel > p { padding: 16px; }
 .activity-panel :deep(td small) { display: block; color: var(--text-muted); }

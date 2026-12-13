@@ -58,20 +58,20 @@ All API/authentication responses now use private/no-store caching and baseline s
 | GET | `/api/admin/reports` | Administrator | Municipal list including rejected |
 | POST | `/api/reports` | Citizen | Submit report and photos |
 | GET | `/api/reports/{report}` | Owner/admin | Full report and private history/evidence |
-| PATCH | `/api/reports/{report}` | Administrator | Verify location, route and update workflow |
+| PATCH | `/api/reports/{report}` | Administrator | Verify location, route and update workflow. The web editor sends `response_version`, the latest private history entry ID (0 for empty history). A newer history entry makes the save return 409 before writing. |
 | POST | `/api/reports/{report}/confirm` | Authenticated | Confirm someone else's active report |
 | DELETE | `/api/reports/{report}` | Owner, before verification | Soft-delete an unverified report; audited and removed from public lists |
 | PUT | `/api/admin/settings` | Administrator | Publish map center, zoom and up to 20 hotlines |
 | POST | `/api/admin/badges` | Administrator | Create an achievement badge with a unique verified-report threshold |
 | PATCH | `/api/admin/badges/{badge}` | Administrator | Edit the badge name, description, threshold, color, and reward |
-| DELETE | `/api/admin/badges/{badge}` | Administrator | Remove the badge from the catalog and from profile achievement lists |
-| POST | `/api/news/{report}/reactions` | Citizen | Toggle one `helpful` or `support` reaction |
+| DELETE | `/api/admin/badges/{badge}` | Administrator | Soft-delete the badge and hide it from the catalog and profile achievement lists |
+| POST | `/api/news/{report}/reactions` | Citizen | Toggle one `helpful` or `support` reaction. Toggling off keeps the row and hides it from counts. |
 | POST | `/api/news/{report}/comments` | Citizen | Post a 2–1000 character comment |
-| DELETE | `/api/news/{report}/comments/{comment}` | Comment owner/admin | Remove a comment |
+| DELETE | `/api/news/{report}/comments/{comment}` | Comment owner/admin | Soft-delete a comment and exclude it from listings and counts |
 | GET | `/api/notifications` | Authenticated | Latest 50 private notifications |
 | PATCH | `/api/notifications/read` | Authenticated | Mark the user's unread inbox items as read |
 | POST | `/api/devices` | Authenticated | Register/reassign a push token to the current user |
-| DELETE | `/api/devices` | Authenticated | Remove a token owned by the current user |
+| DELETE | `/api/devices` | Authenticated | Revoke the current user’s push registration, clear its token and retain registration history |
 
 Public list queries accept `search` (maximum 120 characters), `category` (category ID), `status`, and `page` (positive integer). Statistics are municipality-wide, not the filtered page's counts. Nearby queries require `category`, `latitude`, and `longitude` and return at most five matches with `distance` in meters.
 
@@ -162,12 +162,16 @@ Use `web` for browser messaging. Native iOS packaging/FCM registration is outsid
 | 401 | Missing/expired login | Sign in again |
 | 403 | Wrong role or private record | Do not retry with the same permissions |
 | 404 | Report missing | Refresh the list |
+| 409 | Another administrator changed the report | Load the current response before saving the draft |
+| 413 | Request body exceeds the API limit | Reduce the size of the request |
 | 419 | Web session/CSRF expired | Reload and sign in again |
 | 422 | Invalid fields, workflow or inactive confirmation | Display `errors` or `message` and correct input |
 | 429 | Rate limit | Wait before retrying |
 | 500/503 | Storage, database or service failure | Show failure; inspect server logs; do not report success |
 
-The API route group allows 120 requests/minute per throttle identity; login and report creation have additional 10/minute limits and registration 5/minute. Enforce infrastructure body limits of at least 4 MB for three permitted images plus fields. Never expose production stack traces; set `APP_DEBUG=false`.
+The API route group allows 120 requests per minute per throttle identity. Web and API login share a 10-per-minute source limit and a 20-failure account limit over 15 minutes. Recovery mail requests allow five per minute from each source and five per hour per account. Registration and report creation retain their five- and ten-per-minute limits respectively. Selected administrator changes share a limit of 30 per minute per account. Selected administrator reads and private report evidence each have separate 60-per-minute account limits. Public map photos, news photos and dashboard backgrounds share a 60-per-minute source limit. Stricter limits on individual routes still apply. Use `Retry-After` on 429 responses to determine when to retry.
+
+The application rejects API and authentication bodies over 64 KiB for non-multipart requests and 4 MiB for multipart requests. Keep upstream request limits and PHP upload limits enabled. Upload routes retain independent file count, per-file size and content validation. Set `APP_DEBUG=false` in production.
 
 ## Social signup and login (FR-02)
 
@@ -217,7 +221,7 @@ Production requires malware scanning for image writes. Infected images return 42
 | --- | --- | --- |
 | GET | `/api/dashboard-background/{id}` | Public approved decoration only; current UUID or 404; image/webp and nosniff |
 | POST | `/api/admin/dashboard-background` | Administrator; multipart `image` JPG/PNG/WebP, up to 1 MB and 1920px per side; sanitized/scanned through existing pipeline; returns `dashboard_background` URL |
-| DELETE | `/api/admin/dashboard-background` | Administrator; restores default and removes old image |
+| DELETE | `/api/admin/dashboard-background` | Administrator. Restores the default and archives the previous image in private storage. |
 
 `/api/settings` includes nullable `dashboard_background` URL and no private storage path. Oversized/invalid images return 422, enabled-scanner unavailability returns 503. Browser/native login still uses established endpoints; a verified persistent device restores browser access without recent-action proof. Mobile tokens default to no automatic expiry, with logout/security revocation retained.
 
@@ -228,10 +232,10 @@ Production requires malware scanning for image writes. Infected images return 42
 | GET | `/api/admin/stats` | Authenticated administrator; full queue counts including pending |
 | POST | `/api/admin/reports/{report}/verify` | Admin; `confirmed_happened` accepted, `method` site_visit/responder_confirmation/official_record/cross_checked_evidence, `verification_note` 15–1,000 characters, required verified latitude/longitude. Records actor/time and accepts a new report. Repeated checks/rejected records fail 422. |
 | POST | `/api/admin/reports/{report}/post` | Admin with accepted factual review; public_title 5–120, public_summary 15–1,000, privacy_reviewed accepted and optional news_photo_ids array of up to three eligible incident photos. The reporter controls the name and photo permission. |
-| DELETE | `/api/admin/reports/{report}/post` | Admin; clears post text/publication metadata, removing feed/share access. |
+| DELETE | `/api/admin/reports/{report}/post` | Admin. Sets news_post_deleted to 1 and preserves the stored post. The feed, share page and news photo endpoints hide the post. Repeated deletes are safe. |
 | GET | `/news/{report}` | Public HTML share page for a currently published, fact-checked accepted incident; otherwise 404. Escaped reviewed text, allowed thumbnails, and social metadata. |
 
-Private admin report responses include factual method/note/actor; reporter responses omit those internal review fields. Public data omits original text/photos/private identity/contact fields/GPS and unpublished draft text. A published post may include public_reporter_name and public_occurred_at snapshots taken from the report at explicit publication; callers cannot supply an arbitrary name/time. Private report responses include the reporter’s sharing preferences and selected news photo IDs. Only the report owner can change the preferences. Existing reports default to anonymous attribution and private photos. Public news returns approved news_photo_urls while sharing is permitted. Both snapshots are cleared by unpublication/rejection and are null in unpublished public projections. GET `/api/profile` adds `hazard_achievements`: category id/name, verified_count, next_threshold and three levels with id/name/threshold/earned; it never selects another user's profile through query parameters. Status-only legacy records remain private until explicitly reviewed/published. Rejection removes public eligibility and progress; unpublishing alone does not remove accepted-report credit.
+Private admin report responses include factual method/note/actor; reporter responses omit those internal review fields. Public data omits original text/photos/private identity/contact fields/GPS and unpublished draft text. A published post may include public_reporter_name and public_occurred_at snapshots taken from the report at explicit publication; callers cannot supply an arbitrary name/time. Private report responses include the reporter’s sharing preferences and selected news photo IDs. Only the report owner can change the preferences. Existing reports default to anonymous attribution and private photos. Public news returns approved news_photo_urls while sharing is permitted. Deleting a post preserves the stored snapshots and hides them from report and news responses. Reporter consent changes still apply to stored attribution and photo selections. GET `/api/profile` adds `hazard_achievements`: category id/name, verified_count, next_threshold and three levels with id/name/threshold/earned; it never selects another user's profile through query parameters. Status-only legacy records remain private until explicitly reviewed/published. Rejection removes public eligibility and progress. Deleting a post preserves the verified incident, its progress and the reporter’s accepted-report credit.
 
 ## Personal Settings preferences
 
@@ -291,7 +295,9 @@ All four roles accept the current policies (2026-12-08-r4). Citizens verify emai
 | --- | --- | --- |
 | PATCH | `/api/reports/{report}/post-preferences` | Report owner. Send either or both boolean fields `show_reporter_name` and `news_photos_allowed`. Withdrawing either permission removes the respective name or photos from published news. These fields are also optional on initial submission. |
 | GET | `/api/reports/{report}/news-photo/{photo}` | Public when the post is published, the reporter allows it, and the selected incident photo remains eligible. Returns a bounded WebP thumbnail with caching disabled. |
-| GET | `/api/admin/activity-logs` | Administrator. Returns up to 25 actions per page with actor name and role, action, optional report reference, and timestamp. Optional `role`, `action`, `day` (YYYY-MM-DD in Philippine time), and `page` filters. |
+| GET | `/api/admin/activity-logs` | Administrator. Returns up to 25 actions per page with actor name and role, action, outcome, optional report reference, and timestamp. Optional `role`, `action`, `outcome` (`completed`, `denied`, or `throttled`), `day` (YYYY-MM-DD in Philippine time), and `page` (1 to 10,000). |
+
+Saving a changed hotline list through PUT /api/admin/settings retains the previous nonempty list in the municipal settings archive. The public settings endpoint returns the current list.
 
 ## Four-role incident operations
 

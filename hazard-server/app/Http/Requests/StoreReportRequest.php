@@ -32,7 +32,7 @@ class StoreReportRequest extends FormRequest
         $hideIncidentDetails = ! $this->boolean('assistance_needed') && ! in_array($this->input('category_id'), config('hazards.incident_detail_categories'), true);
 
         return [
-            'category_id' => ['required', 'exists:categories,id'], 'title' => ['required', 'string', 'min:5', 'max:120'], 'description' => ['required', 'string', 'min:15', 'max:2000'],
+            'category_id' => ['bail', 'required', 'string', 'max:40', 'exists:categories,id'], 'title' => ['required', 'string', 'min:5', 'max:120'], 'description' => ['required', 'string', 'min:15', 'max:2000'],
             'address' => ['required', 'string', 'min:3', 'max:200'], 'barangay' => ['required', 'string', Rule::in(config('municipality.barangays'))],
             'selected_latitude' => ['required', 'numeric', 'between:-90,90'], 'selected_longitude' => ['required', 'numeric', 'between:-180,180'],
             'gps_latitude' => ['nullable', 'required_with:gps_longitude,gps_accuracy', 'required_if:location_source,gps,gps_adjusted', 'numeric', 'between:-90,90'],

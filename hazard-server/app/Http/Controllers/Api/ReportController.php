@@ -40,7 +40,7 @@ class ReportController extends Controller
 
     public function index(Request $request)
     {
-        $data = $request->validate(['status' => ['nullable', Rule::in(array_keys(Workflow::NEXT))], 'category' => 'nullable|exists:categories,id', 'search' => 'nullable|string|max:120', 'page' => 'nullable|integer|min:1']);
+        $data = $request->validate(['status' => ['nullable', Rule::in(array_keys(Workflow::NEXT))], 'category' => 'bail|nullable|string|max:40|exists:categories,id', 'search' => 'nullable|string|max:120', 'page' => 'nullable|integer|min:1']);
         $private = $request->routeIs('reports.mine', 'reports.admin', 'reports.operations');
         $query = HazardReport::with($private ? ['category', 'department', 'photos', 'history', 'reporter'] : ['category', 'department'])->withCount('confirmations');
         if ($request->routeIs('reports.mine')) {
@@ -173,7 +173,8 @@ class ReportController extends Controller
         $report = DB::transaction(function () use ($request, $report, $data) {
             $report = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
             if (isset($data['response_version'])) {
-                abort_if((int) $report->history()->max('id') !== (int) $data['response_version'], 409, 'This report changed. Reopen it to review the latest response before saving.');
+                $current = (int) $report->history()->reorder()->latest('id')->value('id');
+                abort_if($current !== (int) $data['response_version'], 409, 'Another administrator updated this report. Load the latest response before saving.');
             }
             unset($data['response_version']);
             Workflow::check($report->status, $data['status']);
@@ -204,14 +205,16 @@ class ReportController extends Controller
                 throw ValidationException::withMessages(['public_progress_note' => 'Community updates are available for verified reports.']);
             }
             if ($data['status'] === 'rejected') {
-                $data['public_title'] = null;
-                $data['public_summary'] = null;
-                $data['published_at'] = null;
-                $data['published_by'] = null;
-                $data['public_reporter_name'] = null;
-                $data['public_occurred_at'] = null;
                 $data['map_photo_id'] = null;
-                $data['news_photo_ids'] = null;
+                if (! $report->news_post_deleted) {
+                    $data['public_title'] = null;
+                    $data['public_summary'] = null;
+                    $data['published_at'] = null;
+                    $data['published_by'] = null;
+                    $data['public_reporter_name'] = null;
+                    $data['public_occurred_at'] = null;
+                    $data['news_photo_ids'] = null;
+                }
             }
             if ($data['status'] === 'assigned' && $report->status === 'verified' && ! isset($data['assigned_responder_id'])) {
                 throw ValidationException::withMessages(['assigned_responder_id' => 'Choose an emergency responder account to send this incident to.']);

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -30,10 +31,17 @@ class DashboardBackgroundTest extends TestCase
         $next = $this->postJson('/api/admin/dashboard-background', ['image' => UploadedFile::fake()->image('next.jpg')])->assertOk()->json('dashboard_background');
         $this->get($first)->assertNotFound();
         $this->get($next)->assertOk();
-        $this->assertCount(1, Storage::disk('branding')->allFiles());
+        $this->assertCount(2, Storage::disk('branding')->allFiles());
         $this->deleteJson('/api/admin/dashboard-background')->assertOk()->assertJsonPath('dashboard_background', null);
         $this->get($next)->assertNotFound();
-        $this->assertCount(0, Storage::disk('branding')->allFiles());
+        $this->deleteJson('/api/admin/dashboard-background')->assertOk();
+        $archive = DB::table('municipal_setting_archives')->where('key', 'dashboard_background')->orderBy('id')->get();
+        $this->assertCount(2, $archive);
+        foreach ([$first, $next] as $index => $url) {
+            $archived = json_decode($archive[$index]->value, true);
+            $this->assertSame(basename($url), $archived['id']);
+            Storage::disk('branding')->assertExists($archived['path']);
+        }
         $this->assertDatabaseHas('security_events', ['event' => 'dashboard_background_changed']);
     }
 

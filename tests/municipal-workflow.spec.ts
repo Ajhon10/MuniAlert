@@ -269,3 +269,99 @@ test('barangay staff and emergency responders can finish their handoffs on a pho
     await detail.screenshot({ path: 'test-results/incident-response-phone.png' });
   } finally { await responsePhone.close(); }
 });
+
+test('dashboard actions and an urgent report stay current across open admin and reporter sessions', async ({ page, request, browser, baseURL }) => {
+  test.setTimeout(100000);
+  const origin = `http://127.0.0.1:${process.env.HAZARD_API_PORT || '18000'}`;
+  const email = `live-workflow-${Date.now()}@example.test`;
+  const password = 'isolated-live-workflow-password';
+  const registration = await request.post(`${origin}/api/auth/register`, {
+    headers: { Accept: 'application/json' }, data: { ...policyAcceptance, name: 'Live Workflow Citizen', email, password },
+  });
+  expect(registration.status()).toBe(201);
+  const { token } = await registration.json();
+  verifyReporterFixture(email);
+
+  await useStableBaseMap(page);
+  await page.goto('/');
+  await signIn(page, 'admin@munialert.test', process.env.E2E_ADMIN_PASSWORD!);
+  await expect(page.getByRole('heading', { name: /Magandang/ })).toBeVisible();
+  const owner = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const mobile = await owner.newPage();
+    await useStableBaseMap(mobile);
+    await mobile.goto('/');
+    await signIn(mobile, email, password);
+    await mobile.getByRole('button', { name: 'More navigation', exact: true }).click();
+    await mobile.locator('.sidebar nav').getByRole('button', { name: 'My reports', exact: true }).click();
+    await expect(mobile.getByRole('heading', { name: 'No reports found' })).toBeVisible();
+
+    const photo = await mobile.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 16;
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const hazard = await request.post(`${origin}/api/reports`, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      multipart: {
+        category_id: 'tree', title: 'Urgent live tracking fixture', description: 'Synthetic urgent incident used only during browser verification.',
+        address: 'Fixture Road', barangay: 'Anambongan', severity: 'critical', assistance_needed: '1',
+        selected_latitude: '15.864', selected_longitude: '120.399', location_source: 'manual', location_confirmed: '1',
+        'photos[0]': { name: 'hazard.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') },
+      },
+    });
+    const { data: report, errors } = await hazard.json();
+    expect(hazard.status(), JSON.stringify(errors ?? {})).toBe(201);
+    await mobile.getByRole('button', { name: 'Refresh reports', exact: true }).click();
+    await page.getByRole('button', { name: /Review reports/ }).click();
+    const adminRow = page.getByRole('row').filter({ hasText: report.reference_number });
+    await expect(adminRow).toContainText('Immediate help requested');
+    const post = adminRow.getByRole('button', { name: `Create post for ${report.reference_number}`, exact: true });
+    await expect(post).toBeDisabled();
+
+    const track = mobile.getByRole('button', { name: `Track report ${report.reference_number}`, exact: true });
+    await track.click();
+    const ownerDialog = mobile.getByRole('dialog', { name: 'Hazard report', exact: true });
+    const tracking = ownerDialog.getByRole('region', { name: 'Report tracking', exact: true });
+    await expect(tracking).toContainText('Submitted');
+
+    await adminRow.getByRole('button', { name: `View report ${report.reference_number}`, exact: true }).click();
+    const adminDialog = page.getByRole('dialog', { name: 'Hazard report', exact: true });
+    const adminDraft = adminDialog.getByLabel('Response update');
+    await adminDraft.fill('Draft waiting for municipal coordination.');
+    const saved = await page.evaluate(async ({ id }) => {
+      const csrf = document.cookie.split('; ').find(item => item.startsWith('XSRF-TOKEN='))!.slice(11);
+      const result = await fetch('/api/reports/' + id, {
+        method: 'PATCH',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(csrf) },
+        body: JSON.stringify({ status: 'under_verification', severity: 'critical', department_id: 'engineering', note: 'Municipal staff are checking the urgent report.' }),
+      });
+      return result.status;
+    }, { id: report.id });
+    expect(saved).toBe(200);
+    await expect(tracking).toContainText('Under verification');
+    await expect(tracking).toContainText('Municipal staff are checking the urgent report.');
+    await expect(adminDialog.getByText('Another administrator updated this report.', { exact: false })).toBeVisible();
+    await expect(adminDraft).toHaveValue('Draft waiting for municipal coordination.');
+    await expect(adminDialog.getByRole('button', { name: 'Save response update', exact: true })).toBeDisabled();
+    await adminDialog.getByRole('button', { name: 'Load latest response', exact: true }).click();
+    await expect(adminDraft).toHaveValue('Draft waiting for municipal coordination.');
+
+    await adminDialog.getByLabel('Reason for deciding before the barangay field check', { exact: true }).fill('Municipal response is needed before the barangay visit.');
+    await adminDialog.getByLabel('Verification method', { exact: true }).selectOption('responder_confirmation');
+    await adminDialog.getByLabel('Internal verification notes', { exact: true }).fill('A municipal responder independently checked this fictional incident.');
+    await adminDialog.getByRole('checkbox', { name: 'I verified that this incident actually happened.' }).check();
+    await adminDialog.getByRole('checkbox', { name: /I accept all remaining incident photos as supporting evidence/ }).check();
+    await adminDialog.getByRole('button', { name: 'Verify photos and incident', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Accept this verified incident?' }).getByRole('button', { name: 'Accept incident', exact: true }).click();
+    await expect(tracking).toContainText('Verified');
+    await expect(adminDialog.getByRole('article', { name: 'Public preview · verified incident' })).toBeVisible();
+    await adminDialog.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(post).toBeEnabled();
+    await post.hover();
+    await expect(page.getByRole('tooltip').filter({ hasText: /^Create post$/ })).toBeVisible();
+    await ownerDialog.getByRole('button', { name: 'Close dialog' }).click();
+  } finally {
+    await owner.close();
+  }
+});

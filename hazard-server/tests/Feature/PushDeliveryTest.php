@@ -92,10 +92,30 @@ class PushDeliveryTest extends TestCase
         Http::fake(['*' => Http::response(['error' => ['details' => [['errorCode' => 'UNREGISTERED']]]], 404)]);
         $job = new SendReportPush($owner->id, 'synthetic-report', 'HZ-TEST', 'Verified', $device, 'synthetic-notice');
         $job->handle();
-        $this->assertDatabaseMissing('device_tokens', ['id' => $device]);
+        $this->assertDatabaseHas('device_tokens', ['id' => $device, 'is_deleted' => 1, 'token' => null, 'token_hash' => null]);
         $job->handle();
         $other = $this->device(User::factory()->create(), 'synthetic-other-user-device');
         (new SendReportPush($owner->id, 'synthetic-report', 'HZ-TEST', 'Verified', $other, 'synthetic-notice'))->handle();
         Http::assertSentCount(1);
+    }
+
+    public function test_device_opt_out_preserves_history_and_new_registration_cannot_receive_an_old_job(): void
+    {
+        $owner = User::factory()->create();
+        $token = 'synthetic-device-opt-out';
+        $id = $this->device($owner, $token);
+        $this->authenticateUser(User::factory()->create());
+        $this->deleteJson('/api/devices', ['token' => $token])->assertOk();
+        $this->assertDatabaseHas('device_tokens', ['id' => $id, 'is_deleted' => 0]);
+
+        $this->authenticateUser($owner);
+        $this->deleteJson('/api/devices', ['token' => $token])->assertOk();
+        $this->assertDatabaseHas('device_tokens', ['id' => $id, 'user_id' => $owner->id, 'is_deleted' => 1, 'token' => null, 'token_hash' => null]);
+        $this->postJson('/api/devices', ['token' => $token, 'platform' => 'web'])->assertOk();
+        $this->assertDatabaseHas('device_tokens', ['token' => $token, 'is_deleted' => 0]);
+        $this->assertDatabaseCount('device_tokens', 2);
+        Http::fake();
+        (new SendReportPush($owner->id, 'synthetic-report', 'HZ-TEST', 'Verified', $id))->handle();
+        Http::assertNothingSent();
     }
 }

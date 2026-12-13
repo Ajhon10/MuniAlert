@@ -23,13 +23,13 @@ export type Hazard = {
   fact_checked_at?: string | null; fact_check_method?: string | null; fact_check_note?: string | null; published_at?: string | null;
   responded_at?: string | null; resolved_at?: string | null;
   public_title?: string | null; public_summary?: string | null; approximate_location?: boolean;
-  show_reporter_name?: boolean; news_photos_allowed?: boolean; news_photo_ids?: string[]; news_photo_urls?: string[];
+  show_reporter_name?: boolean; news_photos_allowed?: boolean; news_photo_ids?: string[]; news_photo_urls?: string[]; news_post_deleted?: boolean;
   public_reporter_name?: string | null; public_occurred_at?: string | null;
   map_photo_url?: string | null; map_photo_id?: string | null; map_photo_allowed?: boolean;
   field_check?: { result: FieldCheckResult; note: string; at: string } | null;
   barangay_checked_at?: string | null; urgent_review_available?: boolean; urgent_review_reason?: string | null;
   assigned_responder_id?: number | null; response_version?: number;
-  assigned_responder?: string; reporter?: { name: string; email: string }; user_id?: number;
+  assigned_responder?: string; reporter?: { name: string; email: string } | null; user_id?: number;
   history?: { id: number; status: Status; note: string; created_at: string }[]; confirmations_count: number;
 };
 export type ReportProgress = {

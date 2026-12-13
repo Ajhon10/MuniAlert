@@ -41,7 +41,7 @@ class RecordWorkspaceActivity
         'PUT admin/reports/{report}/map-photo' => 'Updated public map photo',
         'POST admin/reports/{report}/photos/{photo}/review' => 'Reviewed hazard photo',
         'POST admin/reports/{report}/post' => 'Published or updated news post',
-        'DELETE admin/reports/{report}/post' => 'Unpublished news post',
+        'DELETE admin/reports/{report}/post' => 'Deleted news post',
         'POST reports' => 'Submitted hazard report',
         'POST reports/nearby' => 'Checked for nearby reports',
         'POST operations/reports/{report}/field-check' => 'Recorded barangay field check',
@@ -63,25 +63,55 @@ class RecordWorkspaceActivity
         'DELETE devices' => 'Removed notification device',
     ];
 
+    private const ADMIN_READS = [
+        'GET admin/activity-logs' => 'Viewed workspace activity logs',
+        'GET admin/accounts' => 'Viewed administrator accounts',
+        'GET admin/identities' => 'Viewed identity review queue',
+        'GET admin/reports' => 'Viewed private report queue',
+        'GET admin/analytics' => 'Viewed incident analytics',
+        'GET admin/analytics/export/{format}' => 'Exported incident summary',
+        'GET reports/{report}' => 'Viewed private hazard report',
+        'GET admin/responders' => 'Viewed responder directory',
+        'GET operations/reports' => 'Viewed scoped incident queue',
+    ];
+
+    private const REPORT_DETAIL = 'GET reports/{report}';
+
     public function __construct(private readonly ActivityLog $activity) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         $actor = $request->user();
         $route = substr($request->route()->uri(), 4);
-        $action = self::ACTIONS[$request->method().' '.$route] ?? null;
+        $signature = $request->method().' '.$route;
+        $sampledRead = isset(self::ADMIN_READS[$signature]);
+        $action = self::ACTIONS[$signature] ?? self::ADMIN_READS[$signature] ?? null;
         if (! $action && ! $request->isMethodSafe()) {
             $action = 'Updated workspace via '.$route;
         }
 
         $response = $next($request);
-        if ($actor && $action && $response->isSuccessful()) {
-            $report = $request->route('report');
-            if (! $report && $response instanceof JsonResponse) {
-                $report = $response->getOriginalContent();
-            }
-            $this->activity->record($actor, $action, $report instanceof HazardReport ? $report : null);
+        if (! $actor || ! $action) {
+            return $response;
         }
+
+        $outcome = $response->isSuccessful() ? 'completed' : match ($response->getStatusCode()) {
+            403 => 'denied',
+            429 => 'throttled',
+            default => null,
+        };
+        if ($outcome === null || (($sampledRead || $outcome !== 'completed') && $actor->role !== 'admin')) {
+            return $response;
+        }
+
+        $report = $request->route('report');
+        if (! $report && $response instanceof JsonResponse) {
+            $report = $response->getOriginalContent();
+        }
+        $this->activity->record(
+            $actor, $action, $report instanceof HazardReport ? $report : null,
+            $outcome, deduplicate: $sampledRead || $signature === self::REPORT_DETAIL || $outcome !== 'completed',
+        );
 
         return $response;
     }

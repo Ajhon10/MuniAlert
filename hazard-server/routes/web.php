@@ -15,7 +15,7 @@ Route::get('/', function () {
 
     return response()->json(['application' => 'MuniAlert Municipal Hazard API', 'frontend' => 'Run the frontend on port 5173, or package the web assets for a single-origin deployment.']);
 });
-Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1,auth-login');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
 Route::post('/auth/mfa/verify', [AccountSecurityController::class, 'verify'])->middleware('throttle:10,1,mfa-verify');
 Route::get('/auth/mfa/pending', [AccountSecurityController::class, 'pending'])->middleware('throttle:10,1,mfa-pending');
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:5,1,auth-register');

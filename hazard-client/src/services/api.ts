@@ -55,6 +55,10 @@ export async function statisticsExport(path: string): Promise<Blob> {
   if (!/application\/(pdf|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))/.test(type)) throw new Error('The server returned an invalid export file.');
   return response.blob();
 }
+export class ApiHttpError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 export class ApiValidationError extends Error {
   constructor(message: string, readonly fields: Record<string, string[]>) { super(message); }
 }
@@ -79,7 +83,7 @@ export async function api<T>(path: string, options: RequestInit = {}, steppedUp 
       prepareServerValidation(message, data.errors);
       throw new ApiValidationError(message, data.errors);
     }
-    throw new Error(message);
+    throw new ApiHttpError(message, response.status);
   }
   return data as T;
 }

@@ -6,7 +6,7 @@ Application name: **MuniAlert**. Baseline: 2026-10-02. Institution, proponents a
 
 This appendix documents the implementation and testing evidence. It does not invent field research, cloud deployment or evaluation findings.
 
-<!-- Source SHA256: 327fb3a3a981878c2e1c9c0d80d01da5edef498c8987b1d1128df3b07271d219 -->
+<!-- Source SHA256: 69f22fa8bb1c7b8ebdcecd03906aa7ec4a1e3df23cfe057ebd2ef11cca18b5e8 -->
 
 # 01 — Project overview and requirements
 
@@ -398,7 +398,7 @@ Production Vite builds emit CSP meta/static headers and a policy manifest reused
 
 ## Factual review, separate publication and private achievements
 
-HazardReport owns communityVisible/published query scopes and predicates. ReportController uses these scopes for public listings and statistics and for verified resident duplicate checks. Coordinates travel in the duplicate request body and the result omits distance. Administrator statistics and owner/admin evidence use separate authenticated routes. Fact-check and post controllers lock/recheck the report before changing state, recording private review/audit metadata and reporter-safe notifications through the shared transactional ReportUpdates service. HazardResource keeps original data private regardless of the caller's role on public routes. Unpublished draft text is excluded from projections and public title searches. Frontend authority changes clear cached report/stat/selection state before loading public data.
+HazardReport owns communityVisible/published query scopes and predicates. ReportController uses these scopes for public listings and statistics and for verified resident duplicate checks. Coordinates travel in the duplicate request body and the result omits distance. Administrator statistics and owner/admin evidence use separate authenticated routes. Fact-check and post controllers lock/recheck the report before changing state, recording private review/audit metadata and reporter-safe notifications through the shared transactional ReportUpdates service. HazardResource keeps original data private regardless of the caller's role on public routes. The Delete post action marks the news post with a boolean flag and records an audit entry under the report lock. Deleted posts stay in storage and disappear from news, share pages, thumbnails and public title searches. The verified report stays available. Frontend authority changes clear cached report/stat/selection state before loading public data.
 
 FactCheckPanel and NewsPostComposer expose separate review and publication steps. NewsShareController renders only current published text in escaped HTML with Open Graph metadata; `/news` is proxied in development and served by Laravel in the combined deployment. HazardAchievements groups accepted reports by owner/category and applies configured 1/5/15 milestones; the UI uses category medallions, disclosure and accessible progress. No public leaderboard or duplicate per-status award rows are created. See [the continuation](COMMUNITY_REVIEW_ACHIEVEMENTS_2026-11-10.md).
 
@@ -447,7 +447,21 @@ Verified report details open on a public preview with resolution progress. Edit 
 
 The report owner sets display-name and news-photo consent. `ReportPublicationController` locks the report while setting publication data and approved image references. `PublicIncidentPhoto` renders reduced images for both map and news from private storage. A permission withdrawal, unpublication, rejection, or adverse photo review blocks access to the corresponding news images. The public resource and share page honor the same attribution choice.
 
-The authenticated API records successful workspace actions and selected private reads through `RecordWorkspaceActivity`. Successful registration, sign-in, and credential recovery are recorded at completion. `ActivityLogController` exposes the resulting records to administrators with role, action, and Philippine date filters. It returns no request payloads, credentials, identity evidence or network metadata.
+The authenticated API records workspace actions, private report and account views, and HTTP 403 or 429 outcomes for covered administrator actions through `RecordWorkspaceActivity`. Registration, sign-in, and credential recovery are recorded at completion. Repeated sensitive list views and blocked actions are recorded at most once per minute per actor, action and outcome. `ActivityLogController` exposes records to administrators with role, action, outcome, and Philippine date filters. Audit rows omit request payloads, credentials, identity evidence and network metadata. The security monitor reports the aggregate count of recent blocked administrator actions.
+
+## Automatic report tracking
+
+The administrator Dashboard and Report Review use the same View report and Create/Edit post actions. My reports provides Track report from submission. The reporter sees the current status, latest municipal response and assigned team in the private detail. Verified incidents expose the existing public milestones and explicitly shared updates through the public progress endpoint.
+
+Visible signed-in report lists and totals refresh about every eight seconds. The open private detail checks every five seconds for an immediate-assistance request and every ten seconds for other reports. Public progress checks every ten seconds and guest lists refresh every thirty seconds. The client pauses background requests in hidden tabs, retries with backoff, and resumes when visible or online. Requests use the same authorization and rate limits as manual reads. Private detail audit entries are coalesced for one minute per actor and report. No persistent server process is needed.
+
+An administrator response draft keeps its original status-history ID. The update endpoint checks that ID under the report lock and rejects a stale save with HTTP 409. The editor shows the current report, keeps draft notes, and lets the administrator reload status and routing before trying again.
+
+## Deleted workspace records
+
+Deleted achievement definitions are excluded from the catalog and profiles. Deleted comments are excluded from pagination and counts. Removing a reaction excludes it from totals and the member’s selection. Reacting again reactivates the stored reaction. Removing or replacing a dashboard background archives its metadata and retains its file on private storage. Removing a hotline and saving archives the previous list.
+
+Revoked push registrations retain operational history with the token and hash cleared. The scheduler, report-update queue and delivery worker use active registrations for new work. Registering a revoked device creates a new delivery record, so an old queued job cannot target it. Session and credential revocation still destroy authentication credentials. Identity withdrawal retains the submission status record and erases any stored government ID image.
 
 
 ---
@@ -620,7 +634,7 @@ Local email verification enables account recovery only when delivery is configur
 
 ## Explicit factual review and news publication
 
-Migration `2026_11_10_000006_add_reviewed_news_attribution.php` adds nullable `public_reporter_name` (display-name snapshot) and `public_occurred_at` (incident-time snapshot). It never backfills names or times on existing posts. Explicit admin publication takes these values from the private report/account; the optional name can be withheld. Account-name/private incident-time edits do not silently change published snapshots. Unpublish/reject clears both snapshots.
+Migration `2026_11_10_000006_add_reviewed_news_attribution.php` adds nullable `public_reporter_name` (display-name snapshot) and `public_occurred_at` (incident-time snapshot). It never backfills names or times on existing posts. Explicit admin publication takes these values from the private report/account; the optional name can be withheld. Account-name/private incident-time edits do not silently change published snapshots. Delete post preserves both snapshots in storage. Rejection clears active publication details and retains posts already soft-deleted.
 
 Migration 2026_11_10_000005 adds nullable indexed `fact_checked_at` and `published_at`, nullable `fact_checked_by`/`published_by` user foreign keys (null on delete), `fact_check_method` and private `fact_check_note`. Existing public title/summary columns remain. Legacy states/text are retained privately without fabricating fact checks or publication times. Actual acceptance/publication is an explicit admin action.
 
@@ -656,7 +670,15 @@ The additive 2026_11_24_000003 migration adds nullable users.deleted_at and admi
 
 The additive December 3 migration stores `show_reporter_name` and `news_photos_allowed` on `hazard_reports`, defaulting both to false, and a nullable list of approved `news_photo_ids`. Report locks serialize publication, reviewer removal, and permission changes. Existing name snapshots are withheld until the report owner grants permission.
 
-The `activity_logs` table stores the actor ID and role, a defined action label, an optional report reference, and a UTC event timestamp. A nullable foreign key preserves the activity row if its user record is removed. The workspace resolves visible actor names separately and uses indexed role, action, and date filters. Recording starts when the migration and updated application are in use.
+The `activity_logs` table stores the actor ID and role, a defined action label, an optional report reference, and a UTC event timestamp. Migration `2026_12_04_000003_add_workspace_activity_outcome.php` adds the indexed `outcome` field and marks existing events as `completed`. A nullable foreign key preserves the activity row if its user record is removed. The workspace resolves visible actor names separately and uses indexed role, action, and date filters. Recording starts when the migration and updated application are in use.
+
+Migration `2026_12_04_000001_add_news_post_deleted_flag.php` adds `hazard_reports.news_post_deleted` as a boolean stored as 0 or 1. Existing reports default to 0. Delete post changes it to 1 and preserves the post text, publication metadata and selected photos. Published queries require 0. A later explicit publication resets the flag and writes the newly reviewed content to the same report row.
+
+## Workspace record retention
+
+Migration 2026_12_04_000002 adds is_deleted flags to badges, news comments, news reactions, and push registrations. Active records use 0. Deleted records use 1. The generated active_threshold gives active badges unique thresholds and allows archived badge definitions to retain their original thresholds. The existing report and user deleted_at columns and news_post_deleted flag retain those records.
+
+Municipal setting archives preserve retired dashboard background metadata and prior nonempty hotline lists. Background files stay on the private branding disk and only the current setting grants public access. Revoked push registrations retain the user, platform and timestamps. Their delivery token and hash are cleared. These records and archives require the updated readers. Once archives exist, the migration refuses a downgrade that would make deleted rows active or discard archived settings.
 
 ## Incident operations schema
 
@@ -725,20 +747,20 @@ All API/authentication responses now use private/no-store caching and baseline s
 | GET | `/api/admin/reports` | Administrator | Municipal list including rejected |
 | POST | `/api/reports` | Citizen | Submit report and photos |
 | GET | `/api/reports/{report}` | Owner/admin | Full report and private history/evidence |
-| PATCH | `/api/reports/{report}` | Administrator | Verify location, route and update workflow |
+| PATCH | `/api/reports/{report}` | Administrator | Verify location, route and update workflow. The web editor sends `response_version`, the latest private history entry ID (0 for empty history). A newer history entry makes the save return 409 before writing. |
 | POST | `/api/reports/{report}/confirm` | Authenticated | Confirm someone else's active report |
 | DELETE | `/api/reports/{report}` | Owner, before verification | Soft-delete an unverified report; audited and removed from public lists |
 | PUT | `/api/admin/settings` | Administrator | Publish map center, zoom and up to 20 hotlines |
 | POST | `/api/admin/badges` | Administrator | Create an achievement badge with a unique verified-report threshold |
 | PATCH | `/api/admin/badges/{badge}` | Administrator | Edit the badge name, description, threshold, color, and reward |
-| DELETE | `/api/admin/badges/{badge}` | Administrator | Remove the badge from the catalog and from profile achievement lists |
-| POST | `/api/news/{report}/reactions` | Citizen | Toggle one `helpful` or `support` reaction |
+| DELETE | `/api/admin/badges/{badge}` | Administrator | Soft-delete the badge and hide it from the catalog and profile achievement lists |
+| POST | `/api/news/{report}/reactions` | Citizen | Toggle one `helpful` or `support` reaction. Toggling off keeps the row and hides it from counts. |
 | POST | `/api/news/{report}/comments` | Citizen | Post a 2–1000 character comment |
-| DELETE | `/api/news/{report}/comments/{comment}` | Comment owner/admin | Remove a comment |
+| DELETE | `/api/news/{report}/comments/{comment}` | Comment owner/admin | Soft-delete a comment and exclude it from listings and counts |
 | GET | `/api/notifications` | Authenticated | Latest 50 private notifications |
 | PATCH | `/api/notifications/read` | Authenticated | Mark the user's unread inbox items as read |
 | POST | `/api/devices` | Authenticated | Register/reassign a push token to the current user |
-| DELETE | `/api/devices` | Authenticated | Remove a token owned by the current user |
+| DELETE | `/api/devices` | Authenticated | Revoke the current user’s push registration, clear its token and retain registration history |
 
 Public list queries accept `search` (maximum 120 characters), `category` (category ID), `status`, and `page` (positive integer). Statistics are municipality-wide, not the filtered page's counts. Nearby queries require `category`, `latitude`, and `longitude` and return at most five matches with `distance` in meters.
 
@@ -829,12 +851,16 @@ Use `web` for browser messaging. Native iOS packaging/FCM registration is outsid
 | 401 | Missing/expired login | Sign in again |
 | 403 | Wrong role or private record | Do not retry with the same permissions |
 | 404 | Report missing | Refresh the list |
+| 409 | Another administrator changed the report | Load the current response before saving the draft |
+| 413 | Request body exceeds the API limit | Reduce the size of the request |
 | 419 | Web session/CSRF expired | Reload and sign in again |
 | 422 | Invalid fields, workflow or inactive confirmation | Display `errors` or `message` and correct input |
 | 429 | Rate limit | Wait before retrying |
 | 500/503 | Storage, database or service failure | Show failure; inspect server logs; do not report success |
 
-The API route group allows 120 requests/minute per throttle identity; login and report creation have additional 10/minute limits and registration 5/minute. Enforce infrastructure body limits of at least 4 MB for three permitted images plus fields. Never expose production stack traces; set `APP_DEBUG=false`.
+The API route group allows 120 requests per minute per throttle identity. Web and API login share a 10-per-minute source limit and a 20-failure account limit over 15 minutes. Recovery mail requests allow five per minute from each source and five per hour per account. Registration and report creation retain their five- and ten-per-minute limits respectively. Selected administrator changes share a limit of 30 per minute per account. Selected administrator reads and private report evidence each have separate 60-per-minute account limits. Public map photos, news photos and dashboard backgrounds share a 60-per-minute source limit. Stricter limits on individual routes still apply. Use `Retry-After` on 429 responses to determine when to retry.
+
+The application rejects API and authentication bodies over 64 KiB for non-multipart requests and 4 MiB for multipart requests. Keep upstream request limits and PHP upload limits enabled. Upload routes retain independent file count, per-file size and content validation. Set `APP_DEBUG=false` in production.
 
 ## Social signup and login (FR-02)
 
@@ -884,7 +910,7 @@ Production requires malware scanning for image writes. Infected images return 42
 | --- | --- | --- |
 | GET | `/api/dashboard-background/{id}` | Public approved decoration only; current UUID or 404; image/webp and nosniff |
 | POST | `/api/admin/dashboard-background` | Administrator; multipart `image` JPG/PNG/WebP, up to 1 MB and 1920px per side; sanitized/scanned through existing pipeline; returns `dashboard_background` URL |
-| DELETE | `/api/admin/dashboard-background` | Administrator; restores default and removes old image |
+| DELETE | `/api/admin/dashboard-background` | Administrator. Restores the default and archives the previous image in private storage. |
 
 `/api/settings` includes nullable `dashboard_background` URL and no private storage path. Oversized/invalid images return 422, enabled-scanner unavailability returns 503. Browser/native login still uses established endpoints; a verified persistent device restores browser access without recent-action proof. Mobile tokens default to no automatic expiry, with logout/security revocation retained.
 
@@ -895,10 +921,10 @@ Production requires malware scanning for image writes. Infected images return 42
 | GET | `/api/admin/stats` | Authenticated administrator; full queue counts including pending |
 | POST | `/api/admin/reports/{report}/verify` | Admin; `confirmed_happened` accepted, `method` site_visit/responder_confirmation/official_record/cross_checked_evidence, `verification_note` 15–1,000 characters, required verified latitude/longitude. Records actor/time and accepts a new report. Repeated checks/rejected records fail 422. |
 | POST | `/api/admin/reports/{report}/post` | Admin with accepted factual review; public_title 5–120, public_summary 15–1,000, privacy_reviewed accepted and optional news_photo_ids array of up to three eligible incident photos. The reporter controls the name and photo permission. |
-| DELETE | `/api/admin/reports/{report}/post` | Admin; clears post text/publication metadata, removing feed/share access. |
+| DELETE | `/api/admin/reports/{report}/post` | Admin. Sets news_post_deleted to 1 and preserves the stored post. The feed, share page and news photo endpoints hide the post. Repeated deletes are safe. |
 | GET | `/news/{report}` | Public HTML share page for a currently published, fact-checked accepted incident; otherwise 404. Escaped reviewed text, allowed thumbnails, and social metadata. |
 
-Private admin report responses include factual method/note/actor; reporter responses omit those internal review fields. Public data omits original text/photos/private identity/contact fields/GPS and unpublished draft text. A published post may include public_reporter_name and public_occurred_at snapshots taken from the report at explicit publication; callers cannot supply an arbitrary name/time. Private report responses include the reporter’s sharing preferences and selected news photo IDs. Only the report owner can change the preferences. Existing reports default to anonymous attribution and private photos. Public news returns approved news_photo_urls while sharing is permitted. Both snapshots are cleared by unpublication/rejection and are null in unpublished public projections. GET `/api/profile` adds `hazard_achievements`: category id/name, verified_count, next_threshold and three levels with id/name/threshold/earned; it never selects another user's profile through query parameters. Status-only legacy records remain private until explicitly reviewed/published. Rejection removes public eligibility and progress; unpublishing alone does not remove accepted-report credit.
+Private admin report responses include factual method/note/actor; reporter responses omit those internal review fields. Public data omits original text/photos/private identity/contact fields/GPS and unpublished draft text. A published post may include public_reporter_name and public_occurred_at snapshots taken from the report at explicit publication; callers cannot supply an arbitrary name/time. Private report responses include the reporter’s sharing preferences and selected news photo IDs. Only the report owner can change the preferences. Existing reports default to anonymous attribution and private photos. Public news returns approved news_photo_urls while sharing is permitted. Deleting a post preserves the stored snapshots and hides them from report and news responses. Reporter consent changes still apply to stored attribution and photo selections. GET `/api/profile` adds `hazard_achievements`: category id/name, verified_count, next_threshold and three levels with id/name/threshold/earned; it never selects another user's profile through query parameters. Status-only legacy records remain private until explicitly reviewed/published. Rejection removes public eligibility and progress. Deleting a post preserves the verified incident, its progress and the reporter’s accepted-report credit.
 
 ## Personal Settings preferences
 
@@ -958,7 +984,9 @@ All four roles accept the current policies (2026-12-08-r4). Citizens verify emai
 | --- | --- | --- |
 | PATCH | `/api/reports/{report}/post-preferences` | Report owner. Send either or both boolean fields `show_reporter_name` and `news_photos_allowed`. Withdrawing either permission removes the respective name or photos from published news. These fields are also optional on initial submission. |
 | GET | `/api/reports/{report}/news-photo/{photo}` | Public when the post is published, the reporter allows it, and the selected incident photo remains eligible. Returns a bounded WebP thumbnail with caching disabled. |
-| GET | `/api/admin/activity-logs` | Administrator. Returns up to 25 actions per page with actor name and role, action, optional report reference, and timestamp. Optional `role`, `action`, `day` (YYYY-MM-DD in Philippine time), and `page` filters. |
+| GET | `/api/admin/activity-logs` | Administrator. Returns up to 25 actions per page with actor name and role, action, outcome, optional report reference, and timestamp. Optional `role`, `action`, `outcome` (`completed`, `denied`, or `throttled`), `day` (YYYY-MM-DD in Philippine time), and `page` (1 to 10,000). |
+
+Saving a changed hotline list through PUT /api/admin/settings retains the previous nonempty list in the municipal settings archive. The public settings endpoint returns the current list.
 
 ## Four-role incident operations
 
@@ -1369,8 +1397,8 @@ Your original description, exact incident location, observations, photos, accoun
 
 ## Citizen: follow the response
 
-- Open **My reports**, then select a report to see status notes and timestamps.
-- Open any verified report from the dashboard or map to see **Resolution progress**, milestone dates and updates the municipality shared with the community.
+- Open **My reports** and choose **Track report** to see the latest status, assigned team when available, and municipal response. Open reports update automatically while the app is visible, including before verification. Immediate-assistance reports check for changes about every five seconds.
+- Open any verified report from the dashboard or map to see **Resolution progress**, milestone dates and updates the municipality shared with the community. The progress view checks for updates automatically.
 - Hover over a map pin or focus it with the keyboard to see its status and any available photo preview. On a touch screen, tap the pin to open the report.
 - To let the municipality share a reviewed thumbnail, use the photo option on submission or **Allow a community map photo** in **My reports**. You can withdraw permission from the same report.
 - Open the **bell** or mobile **Updates** for your notification dialog. Select an item to open its report in **My reports** and mark only that item read. Notifications has no sidebar page. **Mark all read** changes only your inbox.
@@ -1443,7 +1471,7 @@ In **A few details**, enter incident time only if known, choose whether injuries
 
 Administrators can use **Add resolution photos** on assigned/responding/resolved reports. Select up to three photos, wait for compression and choose **Upload resolution photos**. These remain separate from the three incident photos. The reporter sees both labeled evidence groups in their private report; public news contains no raw evidence. Add action taken in the private response update. Do not make unsafe photography a prerequisite for field response.
 
-In **Review reports**, use **Create post** beside **View report** after verification. Write the public title and summary in the news composer. If the reporter allowed photo sharing, select reviewed incident photos to display below the text. Review the preview and confirm privacy before choosing **Publish news post**. Return through **Edit post** to edit or unpublish the post. Keep contact details, victim identities, injury details and precise addresses out of the narrative.
+In the administrator **Dashboard** or **Review reports**, use **Create post** beside **View report** after verification. Write the public title and summary in the news composer. If the reporter allowed photo sharing, select reviewed incident photos to display below the text. Review the preview and confirm privacy before choosing **Publish news post**. Return through **Edit post** to revise it or choose **Delete post**. Deletion hides the post and its share link while keeping the verified report and its progress available. Keep contact details, victim identities, injury details and precise addresses out of the narrative.
 
 Use **Incident summary** in the admin navigation (on a phone, **More → Incident summary**). Set dates/category and weekly or monthly grouping, then update the summary. **Export summary** covers the complete filtered period; **Export page** remains limited to the displayed report page. Dates use Philippine time. Records without a supplied incident time use their submission time and are counted explicitly as a fallback. Counts describe reports, including unverified reports, not confirmed casualties or unique incidents.
 
@@ -1478,7 +1506,7 @@ If municipal email delivery is enabled, verify your local email from **Settings 
 
 ## Dashboard background, reading and saved login
 
-Dashboard replaces the Overview/Operations navigation label. Administrators open Dynamic settings → Dashboard background to preview an approved JPG/PNG/WebP up to 1 MB and 1920 pixels per side, then confirm publication. Everyone sees the background on the dashboard; use an approved image without personal information or incident evidence. Discard preview cancels the draft; Remove background restores the default. High contrast hides decoration on that device.
+Dashboard replaces the Overview/Operations navigation label. Administrators open Dynamic settings → Dashboard background to preview an approved JPG/PNG/WebP up to 1 MB and 1920 pixels per side, then confirm publication. Everyone sees the background on the dashboard; use an approved image without personal information or incident evidence. Discard preview cancels the draft; Remove background restores the default and archives the previous image privately. High contrast hides decoration on that device.
 
 Reading & accessibility now uses a text-size icon and aligned label above the sidebar community card. Page entry fades/headings and count animations run unless system/app Reduce motion is enabled. Closing/reopening retains signed-in access on the device while cookies/app storage remain. Explicit Sign out revokes that device; password resets, suspension and other security changes can also revoke access. Restored administrators still verify identity for sensitive changes. The in-app guide and both printable manuals contain these instructions.
 
@@ -1519,7 +1547,11 @@ All four roles accept the current policies (2026-12-08-r4). Citizens verify emai
 
 In **Report a hazard** or **My reports → Community news sharing**, community members choose whether to share a display name and whether reviewed incident photos can appear in news. Both choices start off. Turning either choice off removes the name or photos from the app’s published copy.
 
-Administrators open **Activity logs** from the workspace navigation. On phones, open **More** first. Filter by role, action, or Philippine date. The list includes successful account and report actions, deliberate private evidence views, and analytics exports recorded since activity logging was added.
+Administrators open **Activity logs** from the workspace navigation. On phones, open **More** first. Filter by role, action, outcome, or Philippine date. The list includes completed account and report actions, access to private records, and analytics exports. Denied or rate-limited administrator actions appear in the Outcome column. Repeated sensitive list views and repeated blocked actions are recorded at most once per minute per administrator for the same action and outcome.
+
+## Deleted workspace items
+
+Deleting an achievement hides it from the catalog and member profiles. Deleting a news comment removes it from the conversation and its count. Removing a reaction updates the displayed totals. These actions keep their database records. Saving a hotline removal keeps the previous list in municipal history.
 
 ## Incident operations by role
 
@@ -1537,7 +1569,7 @@ A report submission and its in-app alerts support coordination. Call the appropr
 
 ## Prerequisites
 
-Development: Node 22.12 or later compatible with the lockfile, npm, PHP 8.2+ with `gd` (WebP/FreeType), `fileinfo`, `mbstring`, `openssl`, XML/DOM/SimpleXML/XMLReader/XMLWriter, ZIP, PDO MySQL and PDO SQLite, Composer 2, and MySQL. Document exports use locked Dompdf, PHPWord and PhpSpreadsheet packages. Composer resolves against PHP 8.2 to preserve the hosting baseline; this workstation runs commands with PHP 8.5. Run `composer install` after pulling and `composer check-platform-reqs --lock` against the actual CLI/web host. SQLite is required for default tests, not the production database. PHP upload limits must permit the accepted multipart request: `upload_max_filesize=2M`, `post_max_size=8M` are sufficient for three 1-MB photos.
+Development: Node 22.12 or later compatible with the lockfile, npm, PHP 8.3+ with `gd` (WebP/FreeType), `fileinfo`, `mbstring`, `openssl`, XML/DOM/SimpleXML/XMLReader/XMLWriter, ZIP, PDO MySQL and PDO SQLite, Composer 2, and MySQL. Document exports use locked Dompdf, PHPWord and PhpSpreadsheet packages. Composer resolves development dependencies against PHP 8.3 so the code formatter can receive security fixes. The application still requires PHP 8.2+, and production installs without development dependencies (`composer install --no-dev`) remain compatible with that runtime. This workstation runs commands with PHP 8.5. Check development installs with `composer check-platform-reqs --lock`; check production hosts with `composer check-platform-reqs --no-dev --lock`. SQLite is required for default tests, not the production database. PHP upload limits must permit the accepted multipart request: `upload_max_filesize=2M`, `post_max_size=8M` are sufficient for three 1-MB photos.
 
 Production target: **Hostinger Web/Cloud hosting**, one HTTPS origin, PHP/MySQL, compiled Vue assets and one hPanel scheduler cron with bounded push batches. Clients are **Android app + responsive web**. Node is needed only at build time. Follow [the concrete Web/Cloud guide](HOSTINGER_WEB_CLOUD.md), including the private Laravel/public_html split and relocated entry point. No hosting account is provisioned by this repository.
 
