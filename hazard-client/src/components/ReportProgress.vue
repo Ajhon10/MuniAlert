@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { Check, ClipboardList } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
-import { api } from '../services/api';
+import { computed, onMounted, ref, watch } from 'vue';
+import { ApiHttpError, api } from '../services/api';
+import { useVisiblePolling } from '../composables/useVisiblePolling';
 import { acceptedStatuses, labels, type Hazard, type ReportProgress, type Status } from '../types';
 
-const props = defineProps<{ report: Hazard; demo: boolean }>();
-const emit = defineEmits<{ status: [status: Status] }>();
+const props = defineProps<{ report: Hazard; demo: boolean; privateView?: boolean }>();
+const emit = defineEmits<{ status: [status: Status]; unavailable: [] }>();
 const progress = ref<ReportProgress>();
 const failed = ref(false);
 const refreshing = ref(false);
-const refresh = ref(0);
-const status = computed(() => progress.value?.status ?? props.report.status);
+const unavailable = ref(false);
+const status = computed(() => props.privateView ? props.report.status : progress.value?.status ?? props.report.status);
 const currentStage = computed(() => acceptedStatuses.indexOf(status.value));
 const dateFormat = new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short',
@@ -20,33 +21,37 @@ function reachedAt(stage: Status) {
   return progress.value?.milestones[stage]
     ?? (stage === 'verified' ? props.report.fact_checked_at : stage === 'responding' ? props.report.responded_at : stage === 'resolved' ? props.report.resolved_at : null);
 }
-watch(() => [props.report, refresh.value, props.demo], async (_, __, onCleanup) => {
-  if (props.demo) return;
-  const controller = new AbortController();
-  onCleanup(() => controller.abort());
-  failed.value = false;
+const refreshProgress = useVisiblePolling(async signal => {
   refreshing.value = true;
   try {
-    const data = await api<ReportProgress>(`/api/reports/${props.report.id}/progress`, { signal: controller.signal });
-    if (controller.signal.aborted) return;
+    const data = await api<ReportProgress>(`/api/reports/${props.report.id}/progress`, { signal });
+    if (signal.aborted) return;
     progress.value = data;
-    emit('status', data.status);
-  } catch {
-    if (!controller.signal.aborted) {
+    failed.value = false;
+    if (!props.privateView) emit('status', data.status);
+  } catch (error) {
+    if (signal.aborted) return;
+    if (error instanceof ApiHttpError && error.status === 404 && !props.privateView) {
       progress.value = undefined;
-      failed.value = true;
+      unavailable.value = true;
+      emit('unavailable');
+      return;
     }
+    failed.value = true;
+    return false;
   } finally {
-    if (!controller.signal.aborted) refreshing.value = false;
+    refreshing.value = false;
   }
-}, { immediate: true });
+}, () => 10000, () => !props.demo && !unavailable.value);
+onMounted(refreshProgress);
+watch(() => props.report.updated_at, refreshProgress);
 </script>
 
 <template>
   <section class="report-progress" aria-label="Resolution progress">
     <div class="progress-heading">
       <h3><ClipboardList :size="20" aria-hidden="true" /> Resolution progress</h3>
-      <button v-if="!demo" type="button" class="text-button" :disabled="refreshing" @click="refresh++">{{ refreshing ? 'Checking…' : 'Refresh progress' }}</button>
+      <button v-if="!demo" type="button" class="text-button" :disabled="refreshing" @click="refreshProgress">Refresh progress</button>
     </div>
     <ol class="progress-stages">
       <li v-for="(stage, index) in acceptedStatuses" :key="stage" :class="{ reached: index <= currentStage }" :aria-current="stage === status ? 'step' : undefined">
@@ -54,7 +59,7 @@ watch(() => [props.report, refresh.value, props.demo], async (_, __, onCleanup) 
         <div><strong>{{ labels[stage] }}</strong><time v-if="reachedAt(stage)" :datetime="reachedAt(stage) || undefined">{{ dateTime(reachedAt(stage)!) }}</time></div>
       </li>
     </ol>
-    <p v-if="failed" class="field-help" role="status">The latest progress is unavailable. Refresh to try again.</p>
+    <p v-if="failed" class="field-help" role="status">Showing the last available progress. Retrying automatically.</p>
     <div v-if="progress?.updates.length" class="public-progress-updates">
       <h4>Community updates</h4>
       <ol><li v-for="update in progress.updates" :key="update.id">

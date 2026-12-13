@@ -107,6 +107,7 @@ test('private submissions become accepted alerts and only an explicit admin post
     await expect(activity.getByRole('row').filter({ hasText: 'Published or updated news post' }).first()).toBeVisible();
     await activity.getByLabel('Actor role').selectOption('citizen');
     await activity.getByRole('combobox', { name: 'Action', exact: true }).selectOption('Submitted hazard report');
+    await activity.getByRole('combobox', { name: 'Outcome', exact: true }).selectOption('completed');
     await expect(activity.getByRole('row').filter({ hasText: 'ReviewOwner' }).filter({ hasText: 'Submitted hazard report' }).first()).toContainText('Submitted hazard report');
     await community.getByRole('button', { name: 'Verified news', exact: true }).click();
     const article = community.locator('.news-card').filter({ has: community.getByRole('heading', { name: headline, exact: true }) });
@@ -165,6 +166,20 @@ test('private submissions become accepted alerts and only an explicit admin post
     expect(anonymousReport.public_reporter_name).toBeNull();
     expect(anonymousReport.news_photo_urls).toEqual([]);
     expect(await (await request.get(publicUrl)).text()).not.toContain('ReviewOwner');
+
+    await page.getByRole('button', { name: /^Review reports(?: \d+)?$/ }).click();
+    await page.getByRole('button', { name: 'Edit post for ' + anonymousReport.reference_number, exact: true }).click();
+    const editComposer = page.getByRole('dialog', { name: 'Edit community news post', exact: true });
+    await editComposer.getByRole('button', { name: 'Delete post', exact: true }).click();
+    const deleteDialog = page.getByRole('dialog', { name: 'Delete this news post?', exact: true });
+    const deleted = page.waitForResponse(response => response.request().method() === 'DELETE' && response.url().endsWith('/reports/' + id + '/post'));
+    await deleteDialog.getByRole('button', { name: 'Delete post', exact: true }).click();
+    expect((await deleted).status()).toBe(200);
+    await expect(editComposer).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Create post for ' + anonymousReport.reference_number, exact: true })).toBeVisible();
+    expect((await request.get(publicUrl)).status()).toBe(404);
+    expect((await (await request.get(origin + '/api/news?report=' + id)).json()).data).toEqual([]);
+    expect((await request.get(origin + '/api/reports/' + id + '/progress')).ok()).toBe(true);
   } finally { await outsider.close(); await ownerBrowser.close(); }
 });
 

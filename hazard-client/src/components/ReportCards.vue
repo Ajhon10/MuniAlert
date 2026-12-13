@@ -4,24 +4,24 @@ import ReportReviewActions from './ReportReviewActions.vue';
 import HazardIcon from './HazardIcon.vue';
 import { labels, relativeTime, type Hazard } from '../types';
 
-defineProps<{ reports: Hazard[]; reviewActions?: boolean }>();
+defineProps<{ reports: Hazard[]; reviewActions?: boolean; track?: boolean }>();
 defineEmits<{ select: [report: Hazard]; compose: [report: Hazard] }>();
 </script>
 
 <template>
   <div class="mobile-report-list">
-    <article v-for="report in reports" :key="report.id" :class="{ 'review-card': reviewActions }">
+    <article v-for="report in reports" :key="report.id" :class="{ 'review-card': reviewActions || track }">
     <button class="report-summary" :aria-label="`Open ${report.reference_number}`" @click="$emit('select', report)">
       <span class="category-icon" :class="report.category.id"><HazardIcon :category="report.category.id" /></span>
       <span class="report-summary-content">
         <span class="report-summary-title">{{ report.title }}</span>
         <span class="report-summary-location"><MapPin :size="14" aria-hidden="true" />{{ report.barangay }}</span>
         <span class="report-summary-meta">{{ report.reference_number }} · {{ relativeTime(report.created_at) }}</span>
-        <span class="report-summary-tags"><span class="status" :class="report.status">{{ labels[report.status] }}</span><span class="severity" :class="report.severity">{{ report.severity }} priority</span></span>
+        <span class="report-summary-tags"><span class="status" :class="report.status">{{ labels[report.status] }}</span><span class="severity" :class="report.severity">{{ report.severity }} priority</span><span v-if="report.assistance_needed" class="severity critical">Immediate assistance</span></span>
       </span>
-      <ChevronRight v-if="!reviewActions" :size="18" aria-hidden="true" />
+      <ChevronRight v-if="!reviewActions && !track" :size="18" aria-hidden="true" />
     </button>
-    <ReportReviewActions v-if="reviewActions" :report="report" @view="$emit('select', report)" @compose="$emit('compose', report)" />
+    <ReportReviewActions v-if="reviewActions || track" :report="report" :track="track" @view="$emit('select', report)" @compose="$emit('compose', report)" />
     </article>
   </div>
 </template>

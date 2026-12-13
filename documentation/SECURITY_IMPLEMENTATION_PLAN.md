@@ -65,3 +65,22 @@ The [local Phase 3 continuation](SECURITY_PHASE_3_DASHBOARD_2026-11-10.md) adds 
 | Password reset/email | Tested generic reset/verified-local-email flows, atomic expiring proofs and ID-only mail queue; delivery flag disabled | Municipal recovery approval, real mail configuration and delivery/outage acceptance |
 
 Documentation and test passes establish local evidence only. Do not label the whole website “hacker-proof”, “OWASP compliant” or production approved on that basis.
+
+## Application security review — 4 December 2026
+
+The review covered MuniAlert's Laravel API, Vue client, session configuration, storage boundaries, and deployment configuration in the repository. The checks use [OWASP ASVS 5.0.0](https://asvs.owasp.org/), the [OWASP Top 10:2025](https://owasp.org/Top10/2025/), and [API4:2023 Unrestricted Resource Consumption](https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/) as review references.
+
+| OWASP Top 10:2025 category | MuniAlert controls and local evidence |
+| --- | --- |
+| A01 Access control | Administrator, owner and verified-reporter checks gate protected routes. Report, evidence, account and news tests cover unauthorized access and withdrawal of public photo permission. |
+| A02 Secure configuration | Production debug suppression, secure cookies, explicit CORS origins, CSRF, CSP and private cache headers have configuration, API or browser coverage. The deployed origin and proxy still require verification. |
+| A03 Software supply chain | Composer and npm lockfiles, commit-pinned GitHub Actions, dependency audits and a source secret scan are part of the verification gate. Repository protection and hosted build permissions still require owner verification. |
+| A04 Cryptography | The application hashes passwords and encrypts MFA secrets and identity evidence. Local tests cover encrypted storage. Hosted HTTPS, secret custody and rotation are deployment checks. |
+| A05 Injection | Review covered bound database queries, scalar validation before category lookup, Vue text escaping, and literal text in spreadsheet exports. API and export tests cover malformed input and authorized output. |
+| A06 Secure design | Private evidence and public previews have separate access rules. Request size, upload count, and rate limits bound expensive operations. Tests cover payload rejection and report privacy. Confirm ingress limits and behavior under representative load on the deployed environment. |
+| A07 Authentication | Admin sign-in requires MFA on deployed accounts. Sessions can be revoked. Web and API sign-in share source and account limits. Recovery uses single-use proofs, generic responses and per-account limits. Tests cover concurrent MFA, recovery and distributed throttling. |
+| A08 Software and data integrity | Report verification and publication use locked database updates. Tests confirm stale automated image results cannot overwrite a manual review and recovery proofs cannot be reused. Release artifact integrity and backup restoration remain deployment checks. |
+| A09 Logging and alerting | Administrator activity logs include completed, denied and throttled outcomes. The security monitor counts blocked actions without exposing credential or request content. Tests cover audit access, redaction and monitor output. Operational alert delivery still needs verification. |
+| A10 Exception handling | Tests cover generic health errors on database failure, rejection of uploads during scanner outages, oversized API requests, and rollback of failed report submissions with evidence cleanup. Production debug output is disabled. |
+
+Deployed acceptance still needs to verify HTTPS and trusted proxy configuration, body limits and static response headers, a shared rate-limit store across instances, and operational alert delivery. Test actual scanner and private evidence storage access, email and push delivery, mobile credential storage, backup restoration, and representative load in the target environment before accepting the deployment.

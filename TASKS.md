@@ -1,5 +1,29 @@
 # Phased task tracker
 
+## Automatic report tracking — 4 December 2026
+
+- [x] Show View report and Create/Edit post on the administrator Dashboard and Report Review. Add Track to My reports and highlight requests for immediate assistance.
+- [x] Refresh visible report lists, open reports, public progress and notifications without a page reload. Protect municipal response drafts from stale saves.
+- [x] Pass 155 Laravel tests, PHP static analysis and the web build. Verify in Chromium that an open administrator dashboard picks up a new urgent report and that a mobile reporter sees verification and response updates without reloading. Document the refresh intervals and draft conflict behavior.
+
+## Administrator activity and application security — 4 December 2026
+
+- [x] Record sensitive administrator reads and completed, denied and rate-limited outcomes. Add an Outcome filter and a redacted blocked-action count to security monitoring.
+- [x] Apply shared login and recovery quotas, administrator and media rate limits, and request body bounds. Review access checks, input validation, browser controls, uploads and secrets against OWASP guidance.
+- [x] Apply the additive migration to local MySQL. Verify 154 Laravel tests, 13 Chromium scenarios, PHP formatting and static analysis, the production web build, generated documentation, dependency audits and the source secret scan.
+
+## Workspace deletion retention — 4 December 2026
+
+- [x] Retain deleted news comments, reactions, achievements and push registrations with boolean flags. Continue hiding them from public lists, counts, profiles and delivery work.
+- [x] Archive prior dashboard backgrounds and changed hotline lists privately. Preserve report, news post and administrator deletion history. Clear revoked credentials and withdrawn identity files.
+- [x] Apply the additive migration to local MySQL and verify active badge uniqueness with a temporary fixture table. Pass 150 Laravel tests, six focused Chromium tests, PHP formatting and static analysis, and generated documentation checks.
+
+## News post soft deletion — 4 December 2026
+
+- [x] Reproduce the post-removal 500 with a soft-deleted reporter account and handle the missing reporter in the API response.
+- [x] Add the Delete post action and the boolean news_post_deleted flag. Preserve post data and verified-report progress while hiding deleted news from public URLs and search.
+- [x] Apply the additive migration to the local MySQL database. Pass 149 Laravel tests, all four community review browser scenarios across focused runs, PHP formatting/static analysis, the web build and generated documentation checks.
+
 ## Verified report review, publication and activity logs — 3 December 2026
 
 - [x] Open accepted reports in a read-only public preview and add an explicit edit action. Review one evidence photo at a time and use the compact map picker for verified locations.

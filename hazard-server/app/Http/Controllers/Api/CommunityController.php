@@ -8,9 +8,11 @@ use App\Models\HazardReport;
 use App\Models\User;
 use App\Services\AccountOnboarding;
 use App\Services\HazardAchievements;
+use App\Services\MunicipalSettingHistory;
 use App\Services\SecurityEvents;
 use App\Services\SecuritySessions;
 use App\Support\PasswordInput;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -50,9 +52,14 @@ class CommunityController extends Controller
             'hotlines.*.longitude' => 'nullable|required_with:hotlines.*.latitude|numeric|between:-180,180',
         ]);
         DB::transaction(function () use ($data, $request) {
-            foreach (['map', 'hotlines'] as $key) {
-                DB::table('municipal_settings')->updateOrInsert(['key' => $key], ['value' => json_encode($data[$key]), 'updated_at' => now()]);
+            DB::table('municipal_settings')->updateOrInsert(['key' => 'map'], ['value' => json_encode($data['map']), 'updated_at' => now()]);
+            $hotlines = DB::table('municipal_settings')->where('key', 'hotlines');
+            $previous = $hotlines->lockForUpdate()->value('value');
+            $decoded = $previous === null ? null : json_decode($previous, true);
+            if ($decoded && $decoded != $data['hotlines']) {
+                app(MunicipalSettingHistory::class)->archive('hotlines', $previous, $request->user()->id);
             }
+            DB::table('municipal_settings')->updateOrInsert(['key' => 'hotlines'], ['value' => json_encode($data['hotlines']), 'updated_at' => now()]);
             app(SecurityEvents::class)->record('municipal_settings_changed', $request->user(), $request);
         });
 
@@ -61,7 +68,13 @@ class CommunityController extends Controller
 
     public function badges()
     {
-        return DB::table('badges')->orderBy('threshold')->get();
+        return $this->activeBadges()->orderBy('threshold')->get();
+    }
+
+    private function activeBadges(): Builder
+    {
+        return DB::table('badges')->where('is_deleted', false)
+            ->select('id', 'threshold', 'name', 'color', 'description', 'reward_type', 'cash_amount', 'reward_description', 'created_at', 'updated_at');
     }
 
     public function saveBadge(Request $request, int $badge)
@@ -82,7 +95,7 @@ class CommunityController extends Controller
     {
         $this->admin($request);
         DB::transaction(function () use ($badge, $request) {
-            abort_unless(DB::table('badges')->where('id', $badge)->delete(), 404);
+            abort_unless($this->activeBadges()->where('id', $badge)->update(['is_deleted' => true, 'updated_at' => now()]), 404);
             app(SecurityEvents::class)->record('badge_settings_changed', $request->user(), $request);
         });
 
@@ -93,9 +106,9 @@ class CommunityController extends Controller
     {
         try {
             return DB::transaction(function () use ($request, $badge) {
-                $threshold = Rule::unique('badges', 'threshold');
+                $threshold = Rule::unique('badges', 'active_threshold');
                 if ($badge !== null) {
-                    abort_unless(DB::table('badges')->where('id', $badge)->lockForUpdate()->first(), 404);
+                    abort_unless($this->activeBadges()->where('id', $badge)->lockForUpdate()->first(), 404);
                     $threshold->ignore($badge);
                 }
                 $required = $badge === null ? 'required' : 'sometimes';
@@ -118,7 +131,7 @@ class CommunityController extends Controller
                 }
                 app(SecurityEvents::class)->record('badge_settings_changed', $request->user(), $request);
 
-                return DB::table('badges')->where('id', $badge)->first();
+                return $this->activeBadges()->where('id', $badge)->first();
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['threshold' => 'An achievement already uses this report threshold.']);
@@ -130,7 +143,7 @@ class CommunityController extends Controller
         $user = $request->user();
         $count = HazardReport::communityVisible()->where('user_id', $user->id)->count();
 
-        return ['user' => app(AccountOnboarding::class)->serialize($user), 'verified_reports' => $count, 'hazard_achievements' => app(HazardAchievements::class)->forUser($user), 'badges' => DB::table('badges')->orderBy('threshold')->get()->map(fn ($badge) => [...(array) $badge, 'earned' => $count >= $badge->threshold])];
+        return ['user' => app(AccountOnboarding::class)->serialize($user), 'verified_reports' => $count, 'hazard_achievements' => app(HazardAchievements::class)->forUser($user), 'badges' => $this->badges()->map(fn ($badge) => [...(array) $badge, 'earned' => $count >= $badge->threshold])];
     }
 
     public function updateProfile(Request $request)
@@ -175,9 +188,9 @@ class CommunityController extends Controller
         $reports = HazardReport::with(['category', 'department'])->withCount('confirmations')->published()->when($filter['report'] ?? null, fn ($query, $id) => $query->whereKey($id))->latest('published_at')->paginate(20);
         $items = $reports->getCollection();
         $ids = $items->pluck('id');
-        $reactionCounts = DB::table('news_reactions')->whereIn('hazard_report_id', $ids)->selectRaw('hazard_report_id, type, count(*) as total')->groupBy('hazard_report_id', 'type')->get()->groupBy('hazard_report_id');
-        $commentCounts = DB::table('news_comments')->whereIn('hazard_report_id', $ids)->selectRaw('hazard_report_id, count(*) as total')->groupBy('hazard_report_id')->pluck('total', 'hazard_report_id');
-        $mine = $request->user() ? DB::table('news_reactions')->where('user_id', $request->user()->id)->whereIn('hazard_report_id', $ids)->pluck('type', 'hazard_report_id') : collect();
+        $reactionCounts = DB::table('news_reactions')->where('is_deleted', false)->whereIn('hazard_report_id', $ids)->selectRaw('hazard_report_id, type, count(*) as total')->groupBy('hazard_report_id', 'type')->get()->groupBy('hazard_report_id');
+        $commentCounts = DB::table('news_comments')->where('is_deleted', false)->whereIn('hazard_report_id', $ids)->selectRaw('hazard_report_id, count(*) as total')->groupBy('hazard_report_id')->pluck('total', 'hazard_report_id');
+        $mine = $request->user() ? DB::table('news_reactions')->where('is_deleted', false)->where('user_id', $request->user()->id)->whereIn('hazard_report_id', $ids)->pluck('type', 'hazard_report_id') : collect();
 
         return ['data' => $items->map(fn ($report) => ['report' => (new HazardResource($report))->resolve($request), 'reactions' => $reactionCounts->get($report->id, collect())->pluck('total', 'type'), 'comments_count' => (int) ($commentCounts[$report->id] ?? 0), 'my_reaction' => $mine[$report->id] ?? null]), 'meta' => ['current_page' => $reports->currentPage(), 'last_page' => $reports->lastPage(), 'total' => $reports->total()]];
     }
@@ -186,7 +199,7 @@ class CommunityController extends Controller
     {
         $this->confirmed($report);
         $data = $request->validate(['after' => 'nullable|integer|min:0']);
-        $rows = DB::table('news_comments')->join('users', 'users.id', '=', 'news_comments.user_id')->where('hazard_report_id', $report->id)
+        $rows = DB::table('news_comments')->join('users', 'users.id', '=', 'news_comments.user_id')->where('news_comments.is_deleted', false)->where('hazard_report_id', $report->id)
             ->when($data['after'] ?? null, fn ($query, $after) => $query->where('news_comments.id', '>', $after))
             ->orderBy('news_comments.id')->select('news_comments.id', 'news_comments.user_id', 'users.name', 'news_comments.body', 'news_comments.created_at')->limit(26)->get();
         $items = $rows->take(25)->values();
@@ -206,10 +219,11 @@ class CommunityController extends Controller
 
     public function deleteComment(Request $request, HazardReport $report, int $comment)
     {
-        $row = DB::table('news_comments')->where('id', $comment)->where('hazard_report_id', $report->id)->first();
+        $query = DB::table('news_comments')->where('id', $comment)->where('hazard_report_id', $report->id)->where('is_deleted', false);
+        $row = $query->first();
         abort_unless($row, 404);
         abort_unless($row->user_id === $request->user()->id || $request->user()->role === 'admin', 403);
-        DB::table('news_comments')->where('id', $comment)->delete();
+        abort_unless($query->update(['is_deleted' => true, 'updated_at' => now()]), 404);
 
         return response()->noContent();
     }
@@ -217,14 +231,22 @@ class CommunityController extends Controller
     public function react(Request $request, HazardReport $report)
     {
         $this->citizen($request);
-        $this->confirmed($report);
         $data = $request->validate(['type' => ['required', Rule::in(['helpful', 'support'])]]);
-        $query = DB::table('news_reactions')->where('hazard_report_id', $report->id)->where('user_id', $request->user()->id);
-        if ($query->value('type') === $data['type']) {
-            $query->delete();
-        } else {
-            DB::table('news_reactions')->updateOrInsert(['hazard_report_id' => $report->id, 'user_id' => $request->user()->id], ['type' => $data['type'], 'updated_at' => now(), 'created_at' => now()]);
-        }
+        DB::transaction(function () use ($request, $report, $data) {
+            $locked = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
+            $this->confirmed($locked);
+
+            $keys = ['hazard_report_id' => $locked->id, 'user_id' => $request->user()->id];
+            $query = DB::table('news_reactions')->where($keys);
+            $existing = $query->first();
+            $remove = $existing && ! $existing->is_deleted && $existing->type === $data['type'];
+            $values = ['type' => $data['type'], 'is_deleted' => $remove, 'updated_at' => now()];
+            if ($existing) {
+                $query->update($values);
+            } else {
+                DB::table('news_reactions')->insert($keys + $values + ['created_at' => now()]);
+            }
+        }, 3);
 
         return ['ok' => true];
     }

@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\IgnoreLegacyRememberCookie;
+use App\Http\Middleware\LimitApiPayloadSize;
+use App\Http\Middleware\RecordWorkspaceActivity;
 use App\Http\Middleware\RestoreDeviceLogin;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -8,6 +10,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Validation\ValidationException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -18,11 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->prepend([SecurityHeaders::class, IgnoreLegacyRememberCookie::class]);
+        $middleware->prepend([SecurityHeaders::class, LimitApiPayloadSize::class, IgnoreLegacyRememberCookie::class]);
         $middleware->statefulApi();
         $middleware->appendToGroup('web', RestoreDeviceLogin::class);
         $middleware->appendToGroup('api', RestoreDeviceLogin::class);
         $middleware->prependToPriorityList(AuthenticatesRequests::class, RestoreDeviceLogin::class);
+        $middleware->prependToPriorityList(ThrottleRequests::class, RecordWorkspaceActivity::class);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
     })
     ->withExceptions(function (Exceptions $exceptions) {

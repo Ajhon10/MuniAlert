@@ -22,7 +22,7 @@ export type Hazard = {
   show_reporter_name?: boolean; news_photos_allowed?: boolean; news_photo_ids?: string[]; news_photo_urls?: string[];
   public_reporter_name?: string | null; public_occurred_at?: string | null;
   map_photo_url?: string | null; map_photo_id?: string | null; map_photo_allowed?: boolean;
-  assigned_responder?: string; reporter?: { name: string; email: string }; user_id?: number;
+  assigned_responder?: string; reporter?: { name: string; email: string } | null; user_id?: number;
   history?: { id: number; status: Status; note: string; created_at: string }[]; confirmations_count: number;
 };
 export type ReportProgress = {

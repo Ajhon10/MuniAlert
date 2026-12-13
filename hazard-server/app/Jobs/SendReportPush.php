@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Services\PushDevices;
 use Google\Auth\Credentials\ServiceAccountCredentials;
 use Google\Auth\HttpHandler\HttpHandlerFactory;
 use GuzzleHttp\Client;
@@ -46,7 +47,7 @@ class SendReportPush implements ShouldQueue
             // Upgrade a legacy batch job into isolated jobs atomically. A failure
             // on one device no longer repeats delivery to every successful device.
             DB::transaction(function () {
-                foreach (DB::table('device_tokens')->where('user_id', $this->userId)->select('id')->cursor() as $device) {
+                foreach (app(PushDevices::class)->active()->where('user_id', $this->userId)->select('id')->cursor() as $device) {
                     self::dispatch($this->userId, $this->reportId, $this->reference, $this->status, $device->id, $this->notificationId)
                         ->onConnection('report-push')->beforeCommit();
                 }
@@ -54,7 +55,9 @@ class SendReportPush implements ShouldQueue
 
             return;
         }
-        $device = DB::table('device_tokens')->where('id', $this->deviceId)->where('user_id', $this->userId)->first();
+        $devices = app(PushDevices::class);
+        $registration = $devices->active()->where('id', $this->deviceId)->where('user_id', $this->userId);
+        $device = $registration->first();
         if (! $device) {
             return;
         }
@@ -67,10 +70,13 @@ class SendReportPush implements ShouldQueue
 
             return $credentials->fetchAuthToken($http)['access_token'];
         });
+        if (! (clone $registration)->where('token_hash', $device->token_hash)->exists()) {
+            return;
+        }
         $response = Http::withToken($access)->connectTimeout(5)->timeout(15)->post("https://fcm.googleapis.com/v1/projects/$project/messages:send", ['message' => ['token' => $device->token, 'notification' => ['title' => 'Report update · '.$this->reference, 'body' => $this->status], 'data' => ['report_id' => $this->reportId, 'notification_id' => $this->notificationId ?? $this->reportId]]]);
         $unregistered = collect($response->json('error.details', []))->contains(fn ($detail) => ($detail['errorCode'] ?? null) === 'UNREGISTERED');
         if ($unregistered) {
-            DB::table('device_tokens')->where('id', $device->id)->delete();
+            $devices->revoke($registration->where('token_hash', $device->token_hash));
         } else {
             $response->throw();
         }

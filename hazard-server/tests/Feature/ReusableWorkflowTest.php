@@ -91,6 +91,11 @@ class ReusableWorkflowTest extends TestCase
         $this->seed();
         $this->getJson('/api/badges')->assertJsonMissing(['id' => $bronze])->assertJsonFragment(['id' => $id, 'name' => 'Updated badge']);
         $this->getJson('/api/profile')->assertJsonMissing(['threshold' => 50]);
+        $this->assertDatabaseHas('badges', ['id' => $bronze, 'threshold' => 50, 'is_deleted' => 1]);
+        $replacement = $this->postJson('/api/admin/badges', array_replace($badge, ['threshold' => 50]))
+            ->assertCreated()->assertJsonMissingPath('active_threshold')->json('id');
+        $this->assertNotEquals($bronze, $replacement);
+        $this->getJson('/api/badges')->assertJsonMissing(['id' => $bronze])->assertJsonFragment(['id' => $replacement, 'threshold' => 50]);
     }
 
     public function test_saved_code_resets_once_revokes_sessions_and_preserves_admin_mfa(): void

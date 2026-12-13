@@ -119,6 +119,24 @@ class HazardWorkflowTest extends TestCase
         $this->patchJson('/api/reports/'.$report->id, [...$update, 'status' => 'closed'])->assertUnprocessable();
     }
 
+    public function test_a_stale_response_version_cannot_overwrite_another_administrators_update(): void
+    {
+        $report = $this->report($this->citizen(), ['status' => 'under_verification']);
+        $admin = $this->admin();
+        $first = $report->history()->create(['actor_id' => $admin->id, 'status' => 'under_verification', 'note' => 'Initial municipal review.']);
+        $this->authenticateUser($admin);
+        $path = '/api/reports/'.$report->id;
+        $draft = ['status' => 'under_verification', 'severity' => 'critical', 'department_id' => 'engineering',
+            'note' => 'A second responder checked the incident.', 'response_version' => $first->id];
+        $saved = $this->patchJson($path, $draft)->assertOk();
+        $this->patchJson($path, [...$draft, 'severity' => 'low', 'note' => 'Outdated response draft.'])->assertConflict();
+        $this->assertDatabaseHas('hazard_reports', ['id' => $report->id, 'severity' => 'critical']);
+        $this->assertSame(2, $report->history()->count());
+
+        $this->patchJson($path, [...$draft, 'response_version' => $saved->json('data.history.1.id')])->assertOk();
+        $this->assertSame(3, $report->history()->count());
+    }
+
     public function test_nearby_detection_and_confirmations_are_scoped_and_idempotent(): void
     {
         $owner = $this->citizen();

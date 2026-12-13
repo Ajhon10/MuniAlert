@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\PushDevices;
 use App\Services\SecurityMonitor;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -21,7 +22,10 @@ Schedule::call(function () {
 })->name('security-operational-monitor')->everyMinute();
 Schedule::call(fn () => Artisan::call('sanctum:prune-expired', ['--hours' => 24]))
     ->name('sanctum:prune-expired')->daily();
-Schedule::call(fn () => DB::table('device_tokens')->where('updated_at', '<', now()->subDays(90))->delete())->daily();
+Schedule::call(function () {
+    $devices = app(PushDevices::class);
+    $devices->revoke($devices->active()->where('updated_at', '<', now()->subDays(90)));
+})->daily();
 Schedule::call(fn () => DB::table('social_auth_attempts')->where('expires_at', '<', now()->subDay())->delete())->name('social-auth-cleanup')->daily();
 
 Schedule::call(function () {

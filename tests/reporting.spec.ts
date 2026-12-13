@@ -170,4 +170,10 @@ test('verified news supports citizen reactions, comments and sharing', async ({ 
     await expect(share.getByLabel('Prepared share post')).toHaveValue(/Verified news test hazard/);
     await share.getByRole('button', { name: 'Close dialog', exact: true }).click();
   }
+  await article.getByRole('button', { name: 'Helpful 1', exact: true }).click();
+  await expect(article.getByRole('button', { name: 'Helpful 0', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await article.getByRole('button', { name: 'Delete comment', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Delete this comment?', exact: true }).getByRole('button', { name: 'Delete comment', exact: true }).click();
+  await expect(article.locator('.comment')).toHaveCount(0);
+  await expect(article.getByRole('button', { name: 'Comments 0', exact: true })).toBeVisible();
 });

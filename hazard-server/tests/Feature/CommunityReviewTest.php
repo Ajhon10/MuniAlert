@@ -217,18 +217,44 @@ class CommunityReviewTest extends TestCase
         $this->deleteJson('/api/admin/reports/'.$report->id.'/post')->assertForbidden();
     }
 
-    public function test_unpublishing_and_rejection_remove_public_posts_and_revoke_ineligible_progress(): void
+    public function test_admin_can_delete_post_after_the_reporter_account_is_removed(): void
+    {
+        $owner = User::factory()->verifiedReporter()->create();
+        $report = $this->record($owner, status: 'verified', accepted: true, published: true);
+        $owner->delete();
+
+        $this->authenticateUser(User::factory()->verifiedReporter()->create(['role' => 'admin']));
+        $this->getJson('/api/reports/'.$report->id)->assertOk()->assertJsonPath('data.reporter', null);
+        $this->deleteJson('/api/admin/reports/'.$report->id.'/post')->assertOk()
+            ->assertJsonPath('data.reporter', null)->assertJsonPath('data.published_at', null);
+        $this->assertDatabaseHas('hazard_reports', ['id' => $report->id, 'news_post_deleted' => 1]);
+    }
+
+    public function test_soft_deleting_a_post_preserves_data_and_rejection_revokes_public_report_access(): void
     {
         $owner = User::factory()->verifiedReporter()->create();
         $report = $this->record($owner, status: 'verified', accepted: true, published: true);
         $admin = User::factory()->verifiedReporter()->create(['role' => 'admin']);
         $this->authenticateUser($admin);
-        $this->deleteJson('/api/admin/reports/'.$report->id.'/post')->assertOk();
+        $post = '/api/admin/reports/'.$report->id.'/post';
+        $this->deleteJson($post)->assertOk()
+            ->assertJsonPath('data.published_at', null)->assertJsonPath('data.public_title', null);
+        $this->deleteJson($post)->assertOk();
+        $this->assertDatabaseHas('hazard_reports', [
+            'id' => $report->id, 'news_post_deleted' => 1, 'deleted_at' => null,
+            'public_title' => $report->public_title, 'public_summary' => $report->public_summary,
+            'published_at' => $report->published_at,
+        ]);
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'news_deleted')->where('hazard_report_id', $report->id)->count());
+        $this->assertDatabaseHas('activity_logs', ['action' => 'Deleted news post', 'report_reference' => $report->reference_number]);
         $this->getJson('/api/news')->assertJsonCount(0, 'data');
         $this->get('/news/'.$report->id)->assertNotFound();
         $this->getJson('/api/news/'.$report->id.'/comments')->assertNotFound();
-        $this->getJson('/api/reports')->assertJsonCount(1, 'data');
-        $this->postJson('/api/admin/reports/'.$report->id.'/post', $this->postData())->assertOk();
+        $this->getJson('/api/reports')->assertJsonCount(1, 'data')->assertJsonPath('data.0.published_at', null);
+        $this->getJson('/api/reports?search='.urlencode($report->public_title))->assertJsonCount(0, 'data');
+        $this->getJson('/api/reports/'.$report->id.'/progress')->assertOk()->assertJsonPath('status', 'verified');
+        $this->postJson($post, $this->postData())->assertOk()->assertJsonPath('data.public_title', $this->postData()['public_title']);
+        $this->assertDatabaseHas('hazard_reports', ['id' => $report->id, 'news_post_deleted' => 0]);
         $this->patchJson('/api/reports/'.$report->id, ['status' => 'rejected', 'severity' => 'high', 'department_id' => 'fire', 'note' => 'Review found this acceptance incorrect.'])->assertOk();
         $this->assertNull($report->fresh()->published_at);
         $this->getJson('/api/reports')->assertJsonCount(0, 'data');
@@ -319,9 +345,9 @@ class CommunityReviewTest extends TestCase
         $this->getJson('/api/news?report='.$report->id)->assertJsonPath('data.0.report.public_reporter_name', null);
         $this->get('/news/'.$report->id)->assertSee('Community member (name withheld)')->assertDontSee('Fixture Reporter');
         $this->authenticateUser(User::factory()->verifiedReporter()->create(['role' => 'admin']));
-        $this->deleteJson($post)->assertOk();
+        $this->deleteJson($post)->assertOk()->assertJsonPath('data.public_occurred_at', null);
         $this->assertNull($report->fresh()->public_reporter_name);
-        $this->assertNull($report->fresh()->public_occurred_at);
+        $this->assertStringStartsWith('2026-11-09', $report->fresh()->public_occurred_at->toDateTimeString());
         $this->get('/news/'.$report->id)->assertNotFound();
     }
 
@@ -356,11 +382,16 @@ class CommunityReviewTest extends TestCase
         $this->getJson('/api/news?report='.$report->id)->assertJsonPath('data.0.report.news_photo_urls', [$url, $secondUrl])
             ->assertJsonMissingPath('data.0.report.news_photo_ids')->assertJsonCount(0, 'data.0.report.photos');
         $this->get('/news/'.$report->id)->assertOk()->assertSee($secondUrl);
-        $image = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $image = $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/webp')->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertStringContainsString('no-store', $image->headers->get('Cache-Control'));
         $review = '/api/admin/reports/'.$report->id.'/photos/'.$photo->id.'/review';
         $this->postJson($review, ['verdict' => 'suspected_ai', 'assessment_version' => 0, 'confirmed_reviewed' => true])->assertOk();
         $this->get($url)->assertNotFound();
+        $this->get($secondUrl)->assertOk();
+        $this->deleteJson($post)->assertOk()->assertJsonCount(0, 'data.news_photo_urls');
+        $this->assertSame([$second->id], $report->fresh()->news_photo_ids);
+        $this->get($secondUrl)->assertNotFound();
+        $this->postJson($post, [...$this->postData(), 'news_photo_ids' => [$second->id]])->assertOk();
         $this->get($secondUrl)->assertOk();
         $this->authenticateUser($owner);
         $this->patchJson($preferences, ['news_photos_allowed' => false])->assertOk()

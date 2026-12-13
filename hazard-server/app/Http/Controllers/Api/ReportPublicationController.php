@@ -20,16 +20,17 @@ class ReportPublicationController extends Controller
         $report = DB::transaction(function () use ($request, $report, $data) {
             $report = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
             abort_unless($report->isCommunityVisible(), 422, 'Fact-check and accept this report before creating a news post.');
-            $photoIds = array_values($data['news_photo_ids'] ?? $report->news_photo_ids ?? []);
+            $publishingAgain = ! $report->isPublished();
+            $photoIds = array_values($data['news_photo_ids'] ?? ($publishingAgain ? [] : ($report->news_photo_ids ?? [])));
             abort_if($photoIds && ! $report->news_photos_allowed, 422, 'The reporter has not allowed incident photos in community news.');
             foreach ($photoIds as $photoId) {
                 abort_unless($report->photos()->find($photoId)?->canPreviewOnMap(), 422, 'Choose reviewed incident photos from this report.');
             }
 
-            $report->forceFill([...$data, 'news_photo_ids' => $photoIds,
+            $report->forceFill([...$data, 'news_photo_ids' => $photoIds, 'news_post_deleted' => false,
                 'public_reporter_name' => $report->show_reporter_name ? $report->reporter?->name : null,
                 'public_occurred_at' => $report->occurred_at,
-                'published_at' => $report->published_at ?? now(), 'published_by' => $request->user()->id])->save();
+                'published_at' => $publishingAgain ? now() : $report->published_at, 'published_by' => $request->user()->id])->save();
             $this->audit($request, $report, 'news_published');
 
             return $report;
@@ -43,8 +44,10 @@ class ReportPublicationController extends Controller
         abort_unless($request->user()->role === 'admin', 403);
         $report = DB::transaction(function () use ($request, $report) {
             $report = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
-            $report->forceFill(['public_title' => null, 'public_summary' => null, 'published_at' => null, 'published_by' => null, 'public_reporter_name' => null, 'public_occurred_at' => null, 'news_photo_ids' => null])->save();
-            $this->audit($request, $report, 'news_unpublished');
+            if ($report->isPublished()) {
+                $report->forceFill(['news_post_deleted' => true])->save();
+                $this->audit($request, $report, 'news_deleted');
+            }
 
             return $report;
         });
@@ -70,7 +73,7 @@ class ReportPublicationController extends Controller
             $report = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
             $showName = $data['show_reporter_name'] ?? $report->show_reporter_name;
             $allowPhotos = $data['news_photos_allowed'] ?? $report->news_photos_allowed;
-            $name = $report->publicReporterName();
+            $name = $report->public_reporter_name;
             if (! $showName) {
                 $name = null;
             } elseif (! $report->show_reporter_name && $report->isPublished()) {
@@ -102,7 +105,7 @@ class ReportPublicationController extends Controller
 
     private function audit(Request $request, HazardReport $report, string $action): void
     {
-        DB::table('audit_logs')->insert(['actor_id' => $request->user()->id, 'hazard_report_id' => $report->id, 'action' => $action, 'data' => json_encode(['published' => $report->published_at !== null]), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('audit_logs')->insert(['actor_id' => $request->user()->id, 'hazard_report_id' => $report->id, 'action' => $action, 'data' => json_encode(['published' => $report->isPublished()]), 'created_at' => now(), 'updated_at' => now()]);
         app(SecurityEvents::class)->record($action, $request->user(), $request);
     }
 }

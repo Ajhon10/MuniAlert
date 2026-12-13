@@ -47,6 +47,11 @@ class CommunityFeaturesTest extends TestCase
         $this->putJson('/api/admin/settings', $settings)->assertOk()->assertJsonPath('map.latitude', 15.2)->assertJsonPath('hotlines.0.name', 'Municipal rescue');
         $this->patchJson('/api/admin/badges/1', ['name' => 'Bronze responder', 'description' => 'Fifty verified reports.', 'reward_type' => 'cash', 'cash_amount' => 500])->assertOk()->assertJsonPath('threshold', 50)->assertJsonPath('reward_type', 'cash');
         $this->getJson('/api/badges')->assertOk()->assertJsonPath('0.threshold', 50);
+        $this->putJson('/api/admin/settings', $settings)->assertOk();
+        $this->assertDatabaseCount('municipal_setting_archives', 0);
+        $this->putJson('/api/admin/settings', array_replace($settings, ['hotlines' => []]))->assertOk()->assertJsonCount(0, 'hotlines');
+        $this->getJson('/api/settings')->assertJsonCount(0, 'hotlines')->assertDontSee('Municipal rescue');
+        $this->assertSame($settings['hotlines'], json_decode(DB::table('municipal_setting_archives')->where('key', 'hotlines')->sole()->value, true));
     }
 
     public function test_news_only_exposes_confirmed_reports_and_scopes_reactions_comments(): void
@@ -56,17 +61,39 @@ class CommunityFeaturesTest extends TestCase
         $verified = $this->report($owner, 'verified');
         $this->getJson('/api/news')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.report.id', $verified->id)->assertJsonMissingPath('data.0.report.gps_latitude')->assertJsonMissingPath('data.0.report.reporter');
         $this->getJson('/api/news/'.$pending->id.'/comments')->assertNotFound();
-        $this->authenticateUser($this->citizen());
+        $member = $this->citizen();
+        $this->authenticateUser($member);
         $this->postJson('/api/news/'.$pending->id.'/reactions', ['type' => 'helpful'])->assertNotFound();
         $this->postJson('/api/news/'.$verified->id.'/reactions', ['type' => 'helpful'])->assertOk();
         $this->postJson('/api/news/'.$verified->id.'/reactions', ['type' => 'support'])->assertOk();
-        $this->assertDatabaseCount('news_reactions', 1);
+        $reaction = DB::table('news_reactions')->sole();
+        $this->postJson('/api/news/'.$verified->id.'/reactions', ['type' => 'support'])->assertOk();
+        $this->assertDatabaseHas('news_reactions', ['id' => $reaction->id, 'type' => 'support', 'is_deleted' => 1]);
+        $this->getJson('/api/news')->assertJsonPath('data.0.my_reaction', null)->assertJsonMissingPath('data.0.reactions.support');
+        $this->postJson('/api/news/'.$verified->id.'/reactions', ['type' => 'support'])->assertOk();
+        $this->assertDatabaseHas('news_reactions', ['id' => $reaction->id, 'is_deleted' => 0]);
+        $this->getJson('/api/news')->assertJsonPath('data.0.my_reaction', 'support')->assertJsonPath('data.0.reactions.support', 1);
+
         $this->postJson('/api/news/'.$verified->id.'/comments', ['body' => 'Thank you for the update.'])->assertCreated();
         $this->getJson('/api/news/'.$verified->id.'/comments')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.has_more', false);
+        $comment = DB::table('news_comments')->sole();
+        $url = '/api/news/'.$verified->id.'/comments/'.$comment->id;
+        $this->authenticateUser($owner);
+        $this->deleteJson($url)->assertForbidden();
+        $this->authenticateUser($member);
+        $this->deleteJson($url)->assertNoContent();
+        $this->deleteJson($url)->assertNotFound();
+        $this->assertDatabaseHas('news_comments', ['id' => $comment->id, 'body' => $comment->body, 'is_deleted' => 1]);
+
+        $this->postJson('/api/news/'.$verified->id.'/comments', ['body' => 'Second synthetic comment.'])->assertCreated();
         $this->authenticateUser($this->admin());
         $this->postJson('/api/news/'.$verified->id.'/comments', ['body' => 'Admin comment'])->assertForbidden();
-        $comment = DB::table('news_comments')->first();
-        $this->deleteJson('/api/news/'.$verified->id.'/comments/'.$comment->id)->assertNoContent();
+        $second = DB::table('news_comments')->where('is_deleted', false)->sole();
+        $this->deleteJson('/api/news/'.$pending->id.'/comments/'.$second->id)->assertNotFound();
+        $this->deleteJson('/api/news/'.$verified->id.'/comments/'.$second->id)->assertNoContent();
+        $this->assertDatabaseHas('news_comments', ['id' => $second->id, 'body' => $second->body, 'is_deleted' => 1]);
+        $this->getJson('/api/news/'.$verified->id.'/comments')->assertJsonCount(0, 'data');
+        $this->getJson('/api/news')->assertJsonPath('data.0.comments_count', 0);
     }
 
     public function test_comments_are_paginated_without_losing_later_entries_or_crossing_report_boundaries(): void

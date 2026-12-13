@@ -40,7 +40,7 @@ class ReportController extends Controller
 
     public function index(Request $request)
     {
-        $data = $request->validate(['status' => ['nullable', Rule::in(array_keys(Workflow::NEXT))], 'category' => 'nullable|exists:categories,id', 'search' => 'nullable|string|max:120', 'page' => 'nullable|integer|min:1']);
+        $data = $request->validate(['status' => ['nullable', Rule::in(array_keys(Workflow::NEXT))], 'category' => 'bail|nullable|string|max:40|exists:categories,id', 'search' => 'nullable|string|max:120', 'page' => 'nullable|integer|min:1']);
         $private = $request->routeIs('reports.mine', 'reports.admin');
         $query = HazardReport::with($private ? ['category', 'department', 'photos', 'history', 'reporter'] : ['category', 'department'])->withCount('confirmations');
         if ($request->routeIs('reports.mine')) {
@@ -161,10 +161,15 @@ class ReportController extends Controller
     public function update(Request $request, HazardReport $report)
     {
         abort_unless($request->user()->role === 'admin', 403);
-        $data = $request->validate(['status' => ['required', Rule::in(array_keys(Workflow::NEXT))], 'severity' => ['required', Rule::in(['low', 'moderate', 'high', 'critical'])], 'department_id' => 'required|exists:departments,id', 'assigned_responder' => 'nullable|string|min:2|max:100', 'note' => 'required|string|min:5|max:1000', 'public_progress_note' => 'nullable|string|max:500', 'verified_latitude' => 'nullable|required_with:verified_longitude|required_if:status,verified|numeric|between:-90,90', 'verified_longitude' => 'nullable|required_with:verified_latitude|required_if:status,verified|numeric|between:-180,180']);
+        $data = $request->validate(['status' => ['required', Rule::in(array_keys(Workflow::NEXT))], 'severity' => ['required', Rule::in(['low', 'moderate', 'high', 'critical'])], 'department_id' => 'required|exists:departments,id', 'assigned_responder' => 'nullable|string|min:2|max:100', 'note' => 'required|string|min:5|max:1000', 'response_version' => 'sometimes|integer|min:0', 'public_progress_note' => 'nullable|string|max:500', 'verified_latitude' => 'nullable|required_with:verified_longitude|required_if:status,verified|numeric|between:-90,90', 'verified_longitude' => 'nullable|required_with:verified_latitude|required_if:status,verified|numeric|between:-180,180']);
         $request->validate(['public_title' => 'prohibited', 'public_summary' => 'prohibited', 'public_reporter_name' => 'prohibited', 'public_occurred_at' => 'prohibited']);
         $report = DB::transaction(function () use ($request, $report, $data) {
             $report = HazardReport::whereKey($report->id)->lockForUpdate()->firstOrFail();
+            if (isset($data['response_version'])) {
+                $current = (int) $report->history()->reorder()->latest('id')->value('id');
+                abort_if($current !== (int) $data['response_version'], 409, 'Another administrator updated this report. Load the latest response before saving.');
+                unset($data['response_version']);
+            }
             Workflow::check($report->status, $data['status']);
             if (in_array($data['status'], HazardReport::ACCEPTED_STATUSES, true) && ! $report->fact_checked_at) {
                 throw ValidationException::withMessages(['status' => 'Use Fact-check incident to verify and accept this report first.']);
@@ -174,14 +179,15 @@ class ReportController extends Controller
                 throw ValidationException::withMessages(['public_progress_note' => 'Community updates are available for verified reports.']);
             }
             if ($data['status'] === 'rejected') {
-                $data['public_title'] = null;
-                $data['public_summary'] = null;
-                $data['published_at'] = null;
-                $data['published_by'] = null;
-                $data['public_reporter_name'] = null;
-                $data['public_occurred_at'] = null;
                 $data['map_photo_id'] = null;
-                $data['news_photo_ids'] = null;
+                if (! $report->news_post_deleted) {
+                    $data += [
+                        'public_title' => null, 'public_summary' => null,
+                        'published_at' => null, 'published_by' => null,
+                        'public_reporter_name' => null, 'public_occurred_at' => null,
+                        'news_photo_ids' => null,
+                    ];
+                }
             }
             if ($data['status'] === 'assigned' && empty($data['assigned_responder']) && ! $report->assigned_responder) {
                 throw ValidationException::withMessages(['assigned_responder' => 'Assign a responder or response team.']);

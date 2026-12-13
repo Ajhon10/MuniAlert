@@ -11,6 +11,17 @@ use Symfony\Component\HttpFoundation\Response;
 
 class RecordWorkspaceActivity
 {
+    private const ADMIN_READS = [
+        'GET admin/accounts' => 'Viewed administrator accounts',
+        'GET admin/identities' => 'Viewed identity review queue',
+        'GET admin/departments' => 'Viewed response office settings',
+        'GET admin/reports' => 'Viewed private report queue',
+        'GET admin/analytics' => 'Viewed incident analytics',
+        'GET admin/activity-logs' => 'Viewed workspace activity logs',
+    ];
+
+    private const REPORT_DETAIL = 'GET reports/{report}';
+
     private const ACTIONS = [
         'POST auth/logout' => 'Signed out',
         'POST account/policies' => 'Accepted account policies',
@@ -41,10 +52,10 @@ class RecordWorkspaceActivity
         'PUT admin/reports/{report}/map-photo' => 'Updated public map photo',
         'POST admin/reports/{report}/photos/{photo}/review' => 'Reviewed hazard photo',
         'POST admin/reports/{report}/post' => 'Published or updated news post',
-        'DELETE admin/reports/{report}/post' => 'Unpublished news post',
+        'DELETE admin/reports/{report}/post' => 'Deleted news post',
         'POST reports' => 'Submitted hazard report',
         'POST reports/nearby' => 'Checked for nearby reports',
-        'GET reports/{report}' => 'Viewed private hazard report',
+        self::REPORT_DETAIL => 'Viewed private hazard report',
         'PATCH reports/{report}' => 'Updated municipal response',
         'PATCH reports/{report}/map-photo-permission' => 'Updated map photo permission',
         'PATCH reports/{report}/post-preferences' => 'Updated news sharing preferences',
@@ -67,19 +78,35 @@ class RecordWorkspaceActivity
     {
         $actor = $request->user();
         $route = substr($request->route()->uri(), 4);
-        $action = self::ACTIONS[$request->method().' '.$route] ?? null;
+        $signature = $request->method().' '.$route;
+        $sampledRead = isset(self::ADMIN_READS[$signature]);
+        $action = self::ACTIONS[$signature] ?? self::ADMIN_READS[$signature] ?? null;
         if (! $action && ! $request->isMethodSafe()) {
             $action = 'Updated workspace via '.$route;
         }
 
         $response = $next($request);
-        if ($actor && $action && $response->isSuccessful()) {
-            $report = $request->route('report');
-            if (! $report && $response instanceof JsonResponse) {
-                $report = $response->getOriginalContent();
-            }
-            $this->activity->record($actor, $action, $report instanceof HazardReport ? $report : null);
+        if (! $actor || ! $action) {
+            return $response;
         }
+
+        $outcome = $response->isSuccessful() ? 'completed' : match ($response->getStatusCode()) {
+            403 => 'denied',
+            429 => 'throttled',
+            default => null,
+        };
+        if ($outcome === null || (($sampledRead || $outcome !== 'completed') && $actor->role !== 'admin')) {
+            return $response;
+        }
+
+        $report = $request->route('report');
+        if (! $report && $response instanceof JsonResponse) {
+            $report = $response->getOriginalContent();
+        }
+        $this->activity->record(
+            $actor, $action, $report instanceof HazardReport ? $report : null,
+            $outcome, deduplicate: $sampledRead || $signature === self::REPORT_DETAIL || $outcome !== 'completed',
+        );
 
         return $response;
     }

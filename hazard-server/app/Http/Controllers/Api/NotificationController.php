@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\PushDevices;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -38,15 +39,17 @@ class NotificationController extends Controller
     public function device(Request $r)
     {
         $data = $r->validate(['token' => 'required|string|min:20|max:4096', 'platform' => 'required|in:web,android,ios']);
-        DB::table('device_tokens')->updateOrInsert(['token_hash' => hash('sha256', $data['token'])], ['user_id' => $r->user()->id, ...$data, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('device_tokens')->upsert([
+            ['token_hash' => hash('sha256', $data['token']), 'user_id' => $r->user()->id, ...$data, 'created_at' => now(), 'updated_at' => now()],
+        ], ['token_hash'], ['user_id', 'token', 'platform', 'updated_at']);
 
         return ['registered' => true];
     }
 
-    public function removeDevice(Request $r)
+    public function removeDevice(Request $r, PushDevices $devices)
     {
-        $data = $r->validate(['token' => 'required|string']);
-        DB::table('device_tokens')->where('user_id', $r->user()->id)->where('token_hash', hash('sha256', $data['token']))->delete();
+        $data = $r->validate(['token' => 'required|string|max:4096']);
+        $devices->revoke($devices->active()->where('user_id', $r->user()->id)->where('token_hash', hash('sha256', $data['token'])));
 
         return ['ok' => true];
     }

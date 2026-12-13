@@ -72,6 +72,49 @@ class SecurityBaselineTest extends TestCase
         $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'synthetic-password-123'])->assertTooManyRequests()->assertHeader('Retry-After');
     }
 
+    public function test_distributed_login_failures_share_an_account_limit(): void
+    {
+        $user = User::factory()->create(['password' => 'synthetic-isolated-password']);
+        for ($i = 1; $i <= 20; $i++) {
+            $email = $i % 2 ? strtoupper($user->email) : $user->email;
+            $this->withServerVariables(['REMOTE_ADDR' => '127.0.6.'.$i])
+                ->postJson('/api/auth/login', ['email' => $email, 'password' => 'wrong-password'])->assertUnprocessable();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.6.21'])
+            ->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'synthetic-isolated-password'])
+            ->assertTooManyRequests()->assertHeader('Retry-After');
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.6.21'])
+            ->postJson('/api/auth/login', ['email' => 'other-fixture@example.test', 'password' => 'wrong-password'])
+            ->assertUnprocessable();
+    }
+
+    public function test_recovery_account_limit_applies_across_request_sources(): void
+    {
+        for ($i = 1; $i <= 5; $i++) {
+            $this->withServerVariables(['REMOTE_ADDR' => '127.0.7.'.$i])
+                ->postJson('/api/auth/recovery', ['email' => 'unknown-fixture@example.test'])->assertOk();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.7.6'])
+            ->postJson('/api/auth/recovery', ['email' => 'UNKNOWN-FIXTURE@example.test'])
+            ->assertTooManyRequests()->assertHeader('Retry-After');
+    }
+
+    public function test_oversized_request_bodies_are_rejected_before_authentication_and_validation(): void
+    {
+        $this->call('POST', '/api/auth/register', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], str_repeat('x', 65537))
+            ->assertStatus(413)->assertJsonPath('code', 'payload_too_large')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->call('POST', '/api/reports', [], [], [], ['CONTENT_TYPE' => 'multipart/form-data; boundary=synthetic', 'CONTENT_LENGTH' => '4194305'])
+            ->assertStatus(413)->assertJsonPath('code', 'payload_too_large');
+        $this->call('GET', '/api/reports', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], str_repeat('x', 65537))
+            ->assertStatus(413);
+        $this->getJson('/api/reports?category[]=fire')->assertUnprocessable()->assertJsonValidationErrors('category');
+        $this->postJson('/api/auth/login', ['email' => 'synthetic@example.test', 'password' => 'wrong-password'])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+    }
+
     public function test_cookie_login_rejects_a_missing_csrf_token_with_real_csrf_middleware(): void
     {
         // Laravel normally skips CSRF in tests; use local mode after isolated DB setup.

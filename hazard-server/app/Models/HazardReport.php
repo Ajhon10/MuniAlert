@@ -16,13 +16,13 @@ class HazardReport extends Model
 
     use HasUuids, SoftDeletes;
 
-    protected $attributes = ['status' => 'submitted', 'severity' => 'moderate', 'injuries' => 'unknown', 'map_photo_allowed' => false, 'show_reporter_name' => false, 'news_photos_allowed' => false];
+    protected $attributes = ['status' => 'submitted', 'severity' => 'moderate', 'injuries' => 'unknown', 'map_photo_allowed' => false, 'show_reporter_name' => false, 'news_photos_allowed' => false, 'news_post_deleted' => false];
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
     protected function casts(): array
     {
-        return ['assistance_needed' => 'boolean', 'map_photo_allowed' => 'boolean', 'show_reporter_name' => 'boolean', 'news_photos_allowed' => 'boolean', 'news_photo_ids' => 'array', 'selected_latitude' => 'float', 'selected_longitude' => 'float', 'gps_latitude' => 'float', 'gps_longitude' => 'float', 'gps_accuracy' => 'float', 'verified_latitude' => 'float', 'verified_longitude' => 'float', 'location_difference_meters' => 'float', 'verified_at' => 'datetime', 'responded_at' => 'datetime', 'resolved_at' => 'datetime', 'occurred_at' => 'datetime', 'people_affected' => 'integer', 'fact_checked_at' => 'datetime', 'published_at' => 'datetime', 'public_occurred_at' => 'datetime'];
+        return ['assistance_needed' => 'boolean', 'map_photo_allowed' => 'boolean', 'show_reporter_name' => 'boolean', 'news_photos_allowed' => 'boolean', 'news_photo_ids' => 'array', 'news_post_deleted' => 'boolean', 'selected_latitude' => 'float', 'selected_longitude' => 'float', 'gps_latitude' => 'float', 'gps_longitude' => 'float', 'gps_accuracy' => 'float', 'verified_latitude' => 'float', 'verified_longitude' => 'float', 'location_difference_meters' => 'float', 'verified_at' => 'datetime', 'responded_at' => 'datetime', 'resolved_at' => 'datetime', 'occurred_at' => 'datetime', 'people_affected' => 'integer', 'fact_checked_at' => 'datetime', 'published_at' => 'datetime', 'public_occurred_at' => 'datetime'];
     }
 
     /** @param Builder<static> $query @return Builder<static> */
@@ -34,7 +34,7 @@ class HazardReport extends Model
     /** @param Builder<static> $query @return Builder<static> */
     public function scopePublished(Builder $query): Builder
     {
-        return $query->communityVisible()->whereNotNull('published_at')->whereNotNull('public_title')->where('public_title', '<>', '')->whereNotNull('public_summary')->where('public_summary', '<>', '');
+        return $query->communityVisible()->where('news_post_deleted', false)->whereNotNull('published_at')->whereNotNull('public_title')->where('public_title', '<>', '')->whereNotNull('public_summary')->where('public_summary', '<>', '');
     }
 
     public function isCommunityVisible(): bool
@@ -44,7 +44,7 @@ class HazardReport extends Model
 
     public function isPublished(): bool
     {
-        return $this->isCommunityVisible() && $this->published_at !== null && filled($this->public_title) && filled($this->public_summary);
+        return $this->isCommunityVisible() && ! $this->news_post_deleted && $this->published_at !== null && filled($this->public_title) && filled($this->public_summary);
     }
 
     public function newsPhotoUrls(): array

@@ -22,7 +22,7 @@ class ReportUpdates
             SendReportEmail::dispatch($id)->onConnection('security-mail')->onQueue('security-mail')->beforeCommit();
         }
         if (config('hazards.fcm_project_id') && config('hazards.fcm_credentials')) {
-            foreach (DB::table('device_tokens')->where('user_id', $report->user_id)->select('id')->cursor() as $device) {
+            foreach (app(PushDevices::class)->active()->where('user_id', $report->user_id)->select('id')->cursor() as $device) {
                 SendReportPush::dispatch($report->user_id, $report->id, $report->reference_number, ucfirst(str_replace('_', ' ', $report->status)), $device->id, $id)
                     ->onConnection('report-push')->beforeCommit();
             }

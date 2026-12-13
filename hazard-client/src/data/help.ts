@@ -139,8 +139,8 @@ export const manualSections: ManualSection[] = [
     'In Review reports, find the verified incident. Use Create post beside View report. Use Edit post to return to an existing post.',
     'Write the public title and summary. When the reporter allows photos, select reviewed incident images to appear below the summary. The reporter controls whether their display name appears.',
     'Review the preview and confirm the text and images are safe to share. Choose Publish news post and confirm publication.',
-    'Use Unpublish news post to remove the feed entry and share page. Rejection also removes publication. Copies already shared elsewhere may remain.',
-  ], keywords: 'publish news community summary unpublish privacy moderation' },
+    'Open Edit post and choose Delete post to remove the news entry and its share page. The verified report and its resolution progress stay available.',
+  ], keywords: 'publish news community summary delete unpublish privacy moderation' },
   { id: 'activity-logs', audience: 'admin', title: 'Review workspace activity', summary: 'Find recorded actions from administrators and community members.', steps: [
     'Open Activity logs from the administrator navigation. On phones, use More to find it.',
     'Filter by actor role, action or Philippine date. Report actions can display a reference number.',

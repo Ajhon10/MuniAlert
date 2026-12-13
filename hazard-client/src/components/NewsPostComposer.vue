@@ -19,7 +19,7 @@ const selectedIds = ref<string[]>([]);
 const reviewed = ref(false);
 const loading = ref(true);
 const loaded = ref(false);
-const pending = ref<'publish' | 'remove' | null>(null);
+const pending = ref<'publish' | 'delete' | null>(null);
 const busy = ref(false);
 const error = ref('');
 const formId = useId();
@@ -53,8 +53,8 @@ async function save() {
   busy.value = true;
   error.value = '';
   try {
-    const removing = pending.value === 'remove';
-    await api('/api/admin/reports/' + report.value.id + '/post', removing ? { method: 'DELETE' } : {
+    const deleting = pending.value === 'delete';
+    await api('/api/admin/reports/' + report.value.id + '/post', deleting ? { method: 'DELETE' } : {
       method: 'POST',
       body: JSON.stringify({
         public_title: title.value, public_summary: summary.value, privacy_reviewed: reviewed.value,
@@ -63,7 +63,7 @@ async function save() {
     });
     pending.value = null;
     emit('updated');
-    notify(removing ? 'News post removed from the feed and its share page.' : 'Reviewed news post published to the community feed.', 'success');
+    notify(deleting ? 'News post deleted.' : 'Reviewed news post published to the community feed.', 'success');
   } catch (e) { error.value = (e as Error).message; }
   finally { busy.value = false; }
 }
@@ -90,14 +90,14 @@ async function save() {
     </AppForm>
     <template v-if="loaded && eligible" #footer>
       <div class="modal-actions">
-        <button v-if="report.published_at" type="button" class="button secondary" :disabled="busy" @click="pending = 'remove'">Unpublish news post</button>
+        <button v-if="report.published_at" type="button" class="button secondary" :disabled="busy" @click="pending = 'delete'">Delete post</button>
         <button type="submit" :form="formId" class="button primary" :disabled="busy">{{ report.published_at ? 'Save news post changes' : 'Publish news post' }}</button>
       </div>
     </template>
   </Modal>
-  <ConfirmDialog v-if="pending" :title="pending === 'remove' ? 'Unpublish this news post?' : 'Publish this news post?'"
-    :message="pending === 'remove' ? 'The newsfeed and share page will stop showing this post.' : 'The reviewed post will appear in the community newsfeed and on its share page.'"
-    :confirm-label="pending === 'remove' ? 'Unpublish post' : 'Publish post'" :danger="pending === 'remove'" :busy="busy" :error="error"
+  <ConfirmDialog v-if="pending" :title="pending === 'delete' ? 'Delete this news post?' : 'Publish this news post?'"
+    :message="pending === 'delete' ? 'This post will disappear from the community newsfeed and its share link. The verified report will stay available.' : 'The reviewed post will appear in the community newsfeed and on its share page.'"
+    :confirm-label="pending === 'delete' ? 'Delete post' : 'Publish post'" :danger="pending === 'delete'" :busy="busy" :error="error"
     @close="pending = null" @confirm="save" />
 </template>
 

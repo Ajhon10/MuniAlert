@@ -13,35 +13,38 @@ class HazardResource extends JsonResource
     public function toArray(Request $request): array
     {
         // Public feeds never acquire private fields just because an admin is signed in.
-        $private = $request->routeIs('reports.mine', 'reports.admin', 'reports.show', 'reports.store', 'reports.update', 'reports.verify', 'reports.publish', 'reports.unpublish')
+        $private = $request->routeIs('reports.mine', 'reports.admin', 'reports.show', 'reports.store', 'reports.update', 'reports.verify', 'reports.publish', 'reports.delete-post')
             && $request->user() && ($request->user()->role === 'admin' || $request->user()->id === $this->user_id);
+
+        $published = $this->isPublished();
+        $reporter = $private ? $this->reporter : null;
 
         return [
             'id' => $this->id, 'reference_number' => $this->reference_number,
-            'title' => $private ? $this->title : ($this->isPublished() ? $this->public_title : $this->category->name.' report'),
-            'description' => $private ? $this->description : ($this->isPublished() ? $this->public_summary : 'This hazard was verified by the municipality. A community news post has not been published.'),
+            'title' => $private ? $this->title : ($published ? $this->public_title : $this->category->name.' report'),
+            'description' => $private ? $this->description : ($published ? $this->public_summary : 'This hazard was verified by the municipality. A community news post has not been published.'),
             'address' => $private ? $this->address : 'Approximate area only', 'barangay' => $this->barangay, 'category' => $this->category, 'department' => $this->department,
             'selected_latitude' => $private ? $this->selected_latitude : round($this->selected_latitude, 2),
             'selected_longitude' => $private ? $this->selected_longitude : round($this->selected_longitude, 2),
             'verified_latitude' => $this->verified_latitude === null ? null : ($private ? $this->verified_latitude : round($this->verified_latitude, 2)),
             'verified_longitude' => $this->verified_longitude === null ? null : ($private ? $this->verified_longitude : round($this->verified_longitude, 2)),
             'approximate_location' => ! $private,
-            'fact_checked_at' => $this->fact_checked_at, 'published_at' => $this->published_at,
+            'fact_checked_at' => $this->fact_checked_at, 'published_at' => $published ? $this->published_at : null,
             'public_reporter_name' => $this->publicReporterName(),
             'news_photo_urls' => $this->newsPhotoUrls(),
-            'public_occurred_at' => ($private || $this->isPublished()) ? $this->public_occurred_at : null,
+            'public_occurred_at' => ($published || ($private && ! $this->news_post_deleted)) ? $this->public_occurred_at : null,
             'status' => $this->status, 'severity' => $this->severity, 'confirmations_count' => $this->confirmations_count ?? $this->confirmations()->count(),
             'map_photo_url' => $this->mapPhotoUrl(),
             'created_at' => $this->created_at, 'updated_at' => $this->updated_at, 'verified_at' => $this->verified_at, 'responded_at' => $this->responded_at, 'resolved_at' => $this->resolved_at,
             'photos' => $private ? $this->photos->map(fn ($photo) => $this->photo($photo, $request)) : [],
             $this->mergeWhen($private, fn () => [
-                'user_id' => $this->user_id, 'reporter' => ['name' => $this->reporter->name, 'email' => $this->reporter->email],
+                'user_id' => $this->user_id, 'reporter' => $reporter ? ['name' => $reporter->name, 'email' => $reporter->email] : null,
                 'assistance_needed' => (bool) $this->assistance_needed, 'occurred_at' => $this->occurred_at, 'injuries' => $this->injuries, 'people_affected' => $this->people_affected,
-                'public_title' => $this->public_title, 'public_summary' => $this->public_summary,
+                'public_title' => $this->news_post_deleted ? null : $this->public_title, 'public_summary' => $this->news_post_deleted ? null : $this->public_summary,
                 'map_photo_allowed' => $this->map_photo_allowed,
                 'show_reporter_name' => $this->show_reporter_name,
                 'news_photos_allowed' => $this->news_photos_allowed,
-                'news_photo_ids' => $this->news_photo_ids ?? [],
+                'news_photo_ids' => $this->news_post_deleted ? [] : ($this->news_photo_ids ?? []),
                 ...($request->user()->role === 'admin' ? ['fact_check_method' => $this->fact_check_method, 'fact_check_note' => $this->fact_check_note, 'fact_checked_by' => $this->fact_checked_by, 'map_photo_id' => $this->map_photo_id] : []),
                 'gps_latitude' => $this->gps_latitude, 'gps_longitude' => $this->gps_longitude, 'gps_accuracy' => $this->gps_accuracy,
                 'location_source' => $this->location_source, 'location_difference_meters' => $this->location_difference_meters,

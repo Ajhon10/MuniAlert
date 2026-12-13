@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\MunicipalSettingHistory;
 use App\Services\PhotoStorage;
 use App\Services\SecurityEvents;
 use Illuminate\Http\Request;
@@ -48,15 +49,13 @@ class DashboardBackgroundController extends Controller
 
     private function replace(Request $request, ?array $next): void
     {
-        $old = DB::transaction(function () use ($request, $next) {
+        DB::transaction(function () use ($request, $next) {
             $row = DB::table('municipal_settings')->where('key', 'dashboard_background')->lockForUpdate()->firstOrFail();
+            if (json_decode($row->value, true)) {
+                app(MunicipalSettingHistory::class)->archive('dashboard_background', $row->value, $request->user()->id);
+            }
             DB::table('municipal_settings')->where('key', 'dashboard_background')->update(['value' => json_encode($next), 'updated_at' => now()]);
             app(SecurityEvents::class)->record($next ? 'dashboard_background_changed' : 'dashboard_background_removed', $request->user(), $request);
-
-            return json_decode($row->value, true);
         });
-        if ($old) {
-            Storage::disk('branding')->delete($old['path']);
-        }
     }
 }
